@@ -24,3 +24,11 @@
 - Hacer cambios pequeños, enfocados únicamente en la tarea solicitada.
 - Consultar antes de instalar dependencias nuevas en `package.json`.
 - No modificar archivos de configuración de Git ni `.env.local`.
+
+## 5. Sistema Visual y Modo Oscuro (Tailwind v4)
+- Paleta marca blanca estilo sneaker (Carmesí, Suela clara y Carbón):
+  - Modo claro: fondo `#F5F5F6`, superficies `#FFFFFF`, bordes `#E4E4E7`, texto `#111113`, acento primario `#B91C1C` (hover `#991B1B`).
+  - Modo oscuro: fondo `#0B0B0D`, superficies `#161619`, bordes `#27272A`, texto `#F4F4F5`, acento primario `#DC2626` (hover `#EF4444` para contraste en fondo oscuro).
+- Colores semánticos: usar `emerald` para acciones positivas de venta/pago completo y `amber` para descuentos o saldos pendientes, diferenciándolos del rojo de marca y de los errores.
+- El modo oscuro manual se controla agregando/quitando la clase `.dark` en `<html>` usando `@custom-variant dark (&:where(.dark, .dark *));` en `src/index.css`.
+- Soportar `import.meta.env.VITE_STORE_LOGO_URL` opcional en el login y barra superior (si no existe, mostrar el ícono genérico actual).

@@ -587,10 +587,10 @@ export function AddInventoryView() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-slate-900">
+          <h1 className="text-lg font-bold text-[#111113] dark:text-[#F4F4F5]">
             Agregar inventario
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Crea modelos, tallas, costos y etiquetas QR internas
           </p>
         </div>
@@ -599,7 +599,7 @@ export function AddInventoryView() {
           type="button"
           disabled={loadingAllQr}
           onClick={() => void openAllInternalQrLabels()}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60"
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-white px-3 text-xs font-semibold text-[#111113] shadow-xs transition-colors hover:bg-zinc-100 active:bg-zinc-200 disabled:opacity-60 dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
         >
           {loadingAllQr ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -613,18 +613,18 @@ export function AddInventoryView() {
       {savedResult && (
         <section
           aria-live="polite"
-          className="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200 space-y-3"
+          className="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200 space-y-3 dark:bg-emerald-950/40 dark:ring-emerald-900/70"
         >
           <div className="flex items-start gap-2.5">
             <CheckCircle2
-              className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700"
+              className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400"
               aria-hidden="true"
             />
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-bold text-emerald-950">
+              <h2 className="text-sm font-bold text-emerald-950 dark:text-emerald-100">
                 Artículo registrado correctamente
               </h2>
-              <p className="mt-0.5 text-xs text-emerald-900">
+              <p className="mt-0.5 text-xs text-emerald-900 dark:text-emerald-200/90">
                 {savedResult.variantWithProduct.product.vendor
                   ? `${savedResult.variantWithProduct.product.vendor} · `
                   : ''}
@@ -637,38 +637,38 @@ export function AddInventoryView() {
             </div>
           </div>
 
-          <div className="rounded-xl bg-white p-3 ring-1 ring-emerald-200/80 space-y-1.5">
+          <div className="rounded-xl bg-white p-3 ring-1 ring-emerald-200/80 space-y-1.5 dark:bg-[#161619] dark:ring-emerald-900/60">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 Código asignado
               </span>
               {savedResult.variantWithProduct.is_internal_barcode && (
-                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-800">
+                <span className="rounded-full bg-[#B91C1C]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#B91C1C] dark:bg-[#DC2626]/20 dark:text-red-400">
                   QR interno
                 </span>
               )}
             </div>
-            <p className="font-mono text-base font-bold tracking-wider text-slate-900">
+            <p className="font-mono text-base font-bold tracking-wider text-[#111113] dark:text-[#F4F4F5]">
               {savedResult.variantWithProduct.barcode}
             </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-slate-600">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-zinc-600 dark:text-zinc-400">
               <span>
                 Venta:{' '}
-                <strong className="text-slate-900">
+                <strong className="text-[#111113] dark:text-[#F4F4F5]">
                   {copFormatter.format(savedResult.variantWithProduct.price_cop)}
                 </strong>
               </span>
               {savedResult.costRegistered !== null && (
                 <span>
                   Costo:{' '}
-                  <strong className="text-slate-900">
+                  <strong className="text-[#111113] dark:text-[#F4F4F5]">
                     {copFormatter.format(savedResult.costRegistered)}
                   </strong>
                 </span>
               )}
               <span>
                 Stock inicial:{' '}
-                <strong className="text-slate-900">
+                <strong className="text-[#111113] dark:text-[#F4F4F5]">
                   {savedResult.initialStockRegistered}
                 </strong>
               </span>
@@ -676,7 +676,7 @@ export function AddInventoryView() {
           </div>
 
           {savedResult.warnings.length > 0 && (
-            <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200 space-y-1">
+            <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200 space-y-1 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900/70">
               {savedResult.warnings.map((warning) => (
                 <p key={warning}>{warning}</p>
               ))}
@@ -693,7 +693,7 @@ export function AddInventoryView() {
                     variants: [savedResult.variantWithProduct],
                   })
                 }
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 active:bg-indigo-800"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] dark:bg-[#DC2626] dark:hover:bg-[#EF4444]"
               >
                 <QrCode className="h-5 w-5" aria-hidden="true" />
                 <span>Abrir etiqueta QR para imprimir</span>
@@ -704,7 +704,7 @@ export function AddInventoryView() {
               type="button"
               disabled={loadingAllQr}
               onClick={() => void openAllInternalQrLabels()}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#E4E4E7] bg-white px-4 text-sm font-semibold text-[#111113] transition-colors hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-60 dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
             >
               {loadingAllQr ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -722,14 +722,14 @@ export function AddInventoryView() {
                   setSelectedProductId(savedResult.variantWithProduct.product.id)
                   setSavedResult(null)
                 }}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100/50"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100/50 dark:border-emerald-800 dark:bg-[#161619] dark:text-emerald-300 dark:hover:bg-emerald-950/60"
               >
                 + Otra talla/color
               </button>
               <button
                 type="button"
                 onClick={() => setSavedResult(null)}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white px-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-[#27272A] dark:bg-[#161619] dark:text-zinc-300 dark:hover:bg-zinc-800"
               >
                 Cerrar aviso
               </button>
@@ -741,7 +741,7 @@ export function AddInventoryView() {
       <div
         role="tablist"
         aria-label="Modo de registro"
-        className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/80 p-1"
+        className="grid grid-cols-2 gap-1 rounded-2xl bg-[#E4E4E7]/80 p-1 dark:bg-[#161619] dark:ring-1 dark:ring-[#27272A]"
       >
         <button
           type="button"
@@ -753,8 +753,8 @@ export function AddInventoryView() {
           }}
           className={`h-11 rounded-xl text-sm font-semibold transition-all ${
             mode === 'new-product'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-[#111113] shadow-xs dark:bg-[#B91C1C] dark:text-white'
+              : 'text-zinc-600 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-[#F4F4F5]'
           }`}
         >
           Nuevo modelo
@@ -769,8 +769,8 @@ export function AddInventoryView() {
           }}
           className={`h-11 rounded-xl text-sm font-semibold transition-all ${
             mode === 'existing-product'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-[#111113] shadow-xs dark:bg-[#B91C1C] dark:text-white'
+              : 'text-zinc-600 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-[#F4F4F5]'
           }`}
         >
           Agregar talla/color
@@ -785,10 +785,10 @@ export function AddInventoryView() {
         {errorMessage && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-700 ring-1 ring-red-200"
+            className="flex items-start gap-2.5 rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-800 ring-1 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-200 dark:ring-rose-900/70"
           >
             <AlertCircle
-              className="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+              className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400"
               aria-hidden="true"
             />
             <span>{errorMessage}</span>
@@ -796,17 +796,17 @@ export function AddInventoryView() {
         )}
 
         {mode === 'new-product' ? (
-          <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 space-y-4">
-            <h2 className="text-sm font-bold text-slate-900">
+          <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-4 dark:bg-[#161619] dark:ring-[#27272A]">
+            <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
               Datos del modelo
             </h2>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="product-vendor"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
-                Marca <span className="text-red-500">*</span>
+                Marca <span className="text-[#B91C1C] dark:text-[#EF4444]">*</span>
               </label>
               <input
                 id="product-vendor"
@@ -816,16 +816,17 @@ export function AddInventoryView() {
                 value={vendor}
                 onChange={(event) => setVendor(event.target.value)}
                 placeholder="Ej. Nike, Adidas, Zara"
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="product-title"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
-                Nombre del modelo <span className="text-red-500">*</span>
+                Nombre del modelo{' '}
+                <span className="text-[#B91C1C] dark:text-[#EF4444]">*</span>
               </label>
               <input
                 id="product-title"
@@ -835,30 +836,30 @@ export function AddInventoryView() {
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder="Ej. Air Force 1 Low Blanco"
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
 
             {(vendor.trim() || title.trim()) && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Handle sugerido:{' '}
-                <span className="font-mono font-medium text-slate-700">
+                <span className="font-mono font-medium text-zinc-700 dark:text-zinc-300">
                   {buildProductSlug(vendor.trim(), title.trim())}
                 </span>
               </p>
             )}
           </section>
         ) : (
-          <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 space-y-3">
+          <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A]">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
                 Seleccionar modelo existente
               </h2>
               <button
                 type="button"
                 disabled={loadingProducts}
                 onClick={refreshProducts}
-                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${loadingProducts ? 'animate-spin' : ''}`}
@@ -870,7 +871,7 @@ export function AddInventoryView() {
 
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
                 aria-hidden="true"
               />
               <input
@@ -879,21 +880,23 @@ export function AddInventoryView() {
                 onChange={(event) => setProductSearch(event.target.value)}
                 placeholder="Buscar por marca o nombre..."
                 aria-label="Buscar modelo existente"
-                className="h-11 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-white pl-10 pr-3.5 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25"
               />
             </div>
 
             {productsError && (
-              <p className="text-xs text-red-600">{productsError}</p>
+              <p className="text-xs text-rose-600 dark:text-rose-400">
+                {productsError}
+              </p>
             )}
 
             {selectedProduct && (
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-50 px-3 py-2.5 ring-1 ring-indigo-200">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-[#B91C1C]/8 px-3 py-2.5 ring-1 ring-[#B91C1C]/25 dark:bg-[#DC2626]/15 dark:ring-[#DC2626]/40">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#B91C1C] dark:text-red-400">
                     Modelo seleccionado
                   </p>
-                  <p className="truncate text-sm font-bold text-indigo-950">
+                  <p className="truncate text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
                     {selectedProduct.vendor
                       ? `${selectedProduct.vendor} · `
                       : ''}
@@ -903,7 +906,7 @@ export function AddInventoryView() {
                 <button
                   type="button"
                   onClick={() => setSelectedProductId('')}
-                  className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-100/60"
+                  className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-[#B91C1C] ring-1 ring-[#B91C1C]/25 hover:bg-zinc-50 dark:bg-[#161619] dark:text-red-400 dark:ring-[#DC2626]/40 dark:hover:bg-zinc-800"
                 >
                   Cambiar
                 </button>
@@ -911,9 +914,9 @@ export function AddInventoryView() {
             )}
 
             {!selectedProduct && (
-              <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+              <div className="max-h-52 overflow-y-auto rounded-xl border border-[#E4E4E7] divide-y divide-[#E4E4E7]/80 dark:border-[#27272A] dark:divide-[#27272A]">
                 {loadingProducts ? (
-                  <div className="flex items-center justify-center gap-2 py-6 text-xs text-slate-500">
+                  <div className="flex items-center justify-center gap-2 py-6 text-xs text-zinc-500 dark:text-zinc-400">
                     <Loader2
                       className="h-4 w-4 animate-spin"
                       aria-hidden="true"
@@ -921,7 +924,7 @@ export function AddInventoryView() {
                     <span>Cargando modelos...</span>
                   </div>
                 ) : filteredProducts.length === 0 ? (
-                  <p className="px-3 py-5 text-center text-xs text-slate-500">
+                  <p className="px-3 py-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
                     {products.length === 0
                       ? 'Todavía no hay modelos registrados. Crea uno en "Nuevo modelo".'
                       : 'No hay modelos que coincidan con tu búsqueda.'}
@@ -932,19 +935,19 @@ export function AddInventoryView() {
                       key={product.id}
                       type="button"
                       onClick={() => setSelectedProductId(product.id)}
-                      className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 active:bg-slate-100"
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left transition-colors hover:bg-zinc-50 active:bg-zinc-100 dark:hover:bg-zinc-800/70 dark:active:bg-zinc-800"
                     >
                       <div className="min-w-0">
                         {product.vendor && (
-                          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                             {product.vendor}
                           </p>
                         )}
-                        <p className="truncate text-sm font-semibold text-slate-900">
+                        <p className="truncate text-sm font-semibold text-[#111113] dark:text-[#F4F4F5]">
                           {product.title}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                      <span className="shrink-0 rounded-lg bg-[#F5F5F6] px-2 py-1 text-[11px] font-medium text-zinc-600 dark:bg-[#0B0B0D] dark:text-zinc-300">
                         Elegir
                       </span>
                     </button>
@@ -955,21 +958,21 @@ export function AddInventoryView() {
           </section>
         )}
 
-        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 space-y-4">
-          <h2 className="text-sm font-bold text-slate-900">
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-4 dark:bg-[#161619] dark:ring-[#27272A]">
+          <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
             Datos de la variante
           </h2>
 
           <div className="space-y-1.5">
             <label
               htmlFor="variant-barcode"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
             >
               Código de barras (opcional)
             </label>
             <div className="relative">
               <Barcode
-                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
                 aria-hidden="true"
               />
               <input
@@ -982,10 +985,10 @@ export function AddInventoryView() {
                 value={barcodeInput}
                 onChange={(event) => setBarcodeInput(event.target.value)}
                 placeholder="Escanea o escribe el código (o déjalo vacío)"
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white pl-11 pr-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Déjalo vacío para zapatillas o artículos sin etiqueta: se generará
               un código QR interno.
             </p>
@@ -995,9 +998,9 @@ export function AddInventoryView() {
             <div className="space-y-1.5">
               <label
                 htmlFor="variant-size"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
-                Talla <span className="text-red-500">*</span>
+                Talla <span className="text-[#B91C1C] dark:text-[#EF4444]">*</span>
               </label>
               <input
                 id="variant-size"
@@ -1007,14 +1010,14 @@ export function AddInventoryView() {
                 value={sizeInput}
                 onChange={(event) => setSizeInput(event.target.value)}
                 placeholder="Ej. 40, M, Única"
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="variant-color"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
                 Color (opcional)
               </label>
@@ -1025,7 +1028,7 @@ export function AddInventoryView() {
                 value={colorInput}
                 onChange={(event) => setColorInput(event.target.value)}
                 placeholder="Ej. Negro, Blanco"
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
           </div>
@@ -1033,7 +1036,7 @@ export function AddInventoryView() {
           <div className="space-y-1.5">
             <label
               htmlFor="variant-sku"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
             >
               SKU interno / referencia (opcional)
             </label>
@@ -1047,7 +1050,7 @@ export function AddInventoryView() {
               value={skuInput}
               onChange={(event) => setSkuInput(event.target.value)}
               placeholder="Ej. NK-AF1-40-BL"
-              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
             />
           </div>
 
@@ -1055,9 +1058,10 @@ export function AddInventoryView() {
             <div className="space-y-1.5">
               <label
                 htmlFor="variant-price"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
-                Precio venta (COP) <span className="text-red-500">*</span>
+                Precio venta (COP){' '}
+                <span className="text-[#B91C1C] dark:text-[#EF4444]">*</span>
               </label>
               <input
                 id="variant-price"
@@ -1068,14 +1072,14 @@ export function AddInventoryView() {
                 value={priceInput}
                 onChange={(event) => setPriceInput(event.target.value)}
                 placeholder="Ej. 185000"
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
 
             <div className="space-y-1.5">
               <label
                 htmlFor="variant-cost"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
               >
                 Costo compra (COP)
               </label>
@@ -1087,7 +1091,7 @@ export function AddInventoryView() {
                 value={costInput}
                 onChange={(event) => setCostInput(event.target.value)}
                 placeholder="Opcional"
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
           </div>
@@ -1095,7 +1099,7 @@ export function AddInventoryView() {
           <div className="space-y-1.5">
             <label
               htmlFor="variant-initial-stock"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
             >
               Unidades iniciales (Kardex)
             </label>
@@ -1105,7 +1109,7 @@ export function AddInventoryView() {
                 disabled={submitting}
                 onClick={() => adjustInitialStock(-1)}
                 aria-label="Disminuir unidades iniciales"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-[#111113] transition-colors hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
               >
                 <Minus className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1116,26 +1120,26 @@ export function AddInventoryView() {
                 disabled={submitting}
                 value={initialStockInput}
                 onChange={(event) => setInitialStockInput(event.target.value)}
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-center text-base font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-center text-base font-semibold text-[#111113] focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => adjustInitialStock(1)}
                 aria-label="Aumentar unidades iniciales"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-[#111113] transition-colors hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Si ingresas más de 0, el stock se acreditará automáticamente como
               entrada de inventario inicial en el Kardex.
             </p>
           </div>
 
           <div className="space-y-2">
-            <span className="block text-sm font-medium text-slate-700">
+            <span className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
               Foto del artículo (opcional)
             </span>
 
@@ -1150,23 +1154,23 @@ export function AddInventoryView() {
             />
 
             {photoPreviewUrl ? (
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <div className="flex items-center gap-3 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] p-2.5 dark:border-[#27272A] dark:bg-[#0B0B0D]">
                 <img
                   src={photoPreviewUrl}
                   alt="Vista previa de la foto"
-                  className="h-20 w-20 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+                  className="h-20 w-20 shrink-0 rounded-lg object-cover ring-1 ring-[#E4E4E7] dark:ring-[#27272A]"
                 />
                 <div className="min-w-0 flex-1 space-y-2">
-                  <p className="truncate text-xs font-medium text-slate-700">
+                  <p className="truncate text-xs font-medium text-[#111113] dark:text-[#F4F4F5]">
                     {photoFile?.name || 'Foto seleccionada'}
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     Se comprimirá automáticamente a WebP (máx. 800px).
                   </p>
                   <div className="flex items-center gap-2">
                     <label
                       htmlFor="variant-photo"
-                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#E4E4E7] bg-white px-2.5 text-xs font-semibold text-[#111113] hover:bg-zinc-50 dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
                     >
                       <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Cambiar</span>
@@ -1175,7 +1179,7 @@ export function AddInventoryView() {
                       type="button"
                       disabled={submitting}
                       onClick={clearPhoto}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900/70 dark:bg-[#161619] dark:text-rose-400 dark:hover:bg-rose-950/50"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Quitar</span>
@@ -1186,13 +1190,16 @@ export function AddInventoryView() {
             ) : (
               <label
                 htmlFor="variant-photo"
-                className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-4 text-center transition-colors hover:bg-slate-100/70 active:bg-slate-100"
+                className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#E4E4E7] bg-[#F5F5F6]/80 px-4 py-4 text-center transition-colors hover:bg-zinc-200/60 active:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:hover:bg-zinc-900"
               >
-                <Camera className="h-6 w-6 text-slate-500" aria-hidden="true" />
-                <span className="text-sm font-semibold text-slate-700">
+                <Camera
+                  className="h-6 w-6 text-zinc-500 dark:text-zinc-400"
+                  aria-hidden="true"
+                />
+                <span className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F5]">
                   Tomar foto o elegir de galería
                 </span>
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">
                   Compresión automática a WebP antes de subir
                 </span>
               </label>
@@ -1203,7 +1210,7 @@ export function AddInventoryView() {
         <button
           type="submit"
           disabled={submitting}
-          className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-base font-semibold text-white shadow-sm transition-colors hover:bg-slate-800 active:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+          className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] focus:outline-none focus:ring-2 focus:ring-[#B91C1C] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[#DC2626] dark:hover:bg-[#EF4444] dark:focus:ring-[#DC2626] dark:focus:ring-offset-[#0B0B0D]"
         >
           {submitting ? (
             <>

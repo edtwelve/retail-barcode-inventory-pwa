@@ -2,13 +2,17 @@ import { useState } from 'react'
 import {
   History,
   LogOut,
+  Moon,
   Package,
   PlusCircle,
   Receipt,
   ScanBarcode,
+  Store,
+  Sun,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useTheme } from '../context/ThemeContext'
 import type { UserProfile } from '../types/database'
 import { AddInventoryView } from './AddInventoryView'
 
@@ -39,7 +43,10 @@ interface AppShellProps {
 
 export function AppShell({ profile }: AppShellProps) {
   const { signOut } = useAuth()
+  const { theme, toggleTheme } = useTheme()
   const storeName = import.meta.env.VITE_STORE_NAME || 'Inventario'
+  const storeLogoUrl =
+    (import.meta.env.VITE_STORE_LOGO_URL as string | undefined)?.trim() || ''
   const tabs = profile.role === 'admin' ? ADMIN_TABS : STAFF_TABS
 
   const [activeTabId, setActiveTabId] = useState<TabId>('vender')
@@ -55,40 +62,80 @@ export function AppShell({ profile }: AppShellProps) {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-50 flex flex-col print:min-h-0 print:bg-white">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
-        <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-3 px-4">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold leading-tight text-slate-900">
-              {storeName}
-            </p>
-            <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
-              <span className="truncate text-xs text-slate-600">
-                {profile.full_name}
-              </span>
-              <span
-                className={
-                  isAdmin
-                    ? 'shrink-0 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-800'
-                    : 'shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800'
-                }
-              >
-                {isAdmin ? 'Admin' : 'Staff'}
-              </span>
+    <div className="min-h-dvh bg-[#F5F5F6] text-[#111113] flex flex-col transition-colors dark:bg-[#0B0B0D] dark:text-[#F4F4F5] print:min-h-0 print:bg-white! print:text-black!">
+      <header className="sticky top-0 z-20 border-b border-[#E4E4E7] bg-white/95 backdrop-blur dark:border-[#27272A] dark:bg-[#161619]/95 print:hidden">
+        <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-2.5 px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            {storeLogoUrl ? (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#F5F5F6] p-1 ring-1 ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]">
+                <img
+                  src={storeLogoUrl}
+                  alt={storeName}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B91C1C] text-white dark:bg-[#DC2626]">
+                <Store className="h-4 w-4" aria-hidden="true" />
+              </div>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold leading-tight text-[#111113] dark:text-[#F4F4F5]">
+                {storeName}
+              </p>
+              <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+                <span className="truncate text-xs text-zinc-600 dark:text-zinc-400">
+                  {profile.full_name}
+                </span>
+                <span
+                  className={
+                    isAdmin
+                      ? 'shrink-0 rounded-full bg-[#B91C1C]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#B91C1C] dark:bg-[#DC2626]/20 dark:text-red-400'
+                      : 'shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                  }
+                >
+                  {isAdmin ? 'Admin' : 'Staff'}
+                </span>
+              </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={signingOut}
-            onClick={() => void handleSignOut()}
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>Salir</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={
+                theme === 'dark'
+                  ? 'Cambiar a modo claro'
+                  : 'Cambiar a modo oscuro'
+              }
+              title={
+                theme === 'dark'
+                  ? 'Cambiar a modo claro'
+                  : 'Cambiar a modo oscuro'
+              }
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-[#111113] transition-colors hover:bg-zinc-100 active:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => void handleSignOut()}
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-white px-3 text-xs font-medium text-[#111113] transition-colors hover:bg-zinc-100 active:bg-zinc-200 disabled:opacity-60 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>Salir</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -98,15 +145,15 @@ export function AppShell({ profile }: AppShellProps) {
         ) : (
           <section
             aria-label={currentTab.label}
-            className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200/80"
+            className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]"
           >
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-800">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#B91C1C]/10 text-[#B91C1C] dark:bg-[#DC2626]/20 dark:text-[#EF4444]">
               <CurrentIcon className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h1 className="text-lg font-semibold text-slate-900">
+            <h1 className="text-lg font-semibold text-[#111113] dark:text-[#F4F4F5]">
               {currentTab.label}
             </h1>
-            <p className="mt-1.5 text-sm text-slate-500">
+            <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
               Esta sección está lista para el siguiente módulo.
             </p>
           </section>
@@ -115,7 +162,7 @@ export function AppShell({ profile }: AppShellProps) {
 
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)] print:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E4E4E7] bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)] dark:border-[#27272A] dark:bg-[#161619]/95 print:hidden"
       >
         <div
           className={`mx-auto grid max-w-lg ${
@@ -134,13 +181,15 @@ export function AppShell({ profile }: AppShellProps) {
                 onClick={() => setActiveTabId(tab.id)}
                 className={`flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 text-xs font-medium transition-colors ${
                   isActive
-                    ? 'text-slate-900'
-                    : 'text-slate-500 hover:text-slate-700 active:bg-slate-50'
+                    ? 'text-[#B91C1C] dark:text-[#F4F4F5]'
+                    : 'text-zinc-500 hover:text-zinc-800 active:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-200 dark:active:bg-zinc-800/60'
                 }`}
               >
                 <span
                   className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                    isActive ? 'bg-slate-900 text-white' : 'bg-transparent'
+                    isActive
+                      ? 'bg-[#B91C1C] text-white dark:bg-[#DC2626]'
+                      : 'bg-transparent'
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
