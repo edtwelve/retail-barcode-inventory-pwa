@@ -14,6 +14,7 @@ import {
   Play,
   RefreshCw,
   Search,
+  X,
 } from 'lucide-react'
 
 const SUPPORTED_FORMATS: Html5QrcodeSupportedFormats[] = [
@@ -31,6 +32,7 @@ type ScannerStatus = 'idle' | 'starting' | 'scanning' | 'paused' | 'error'
 export interface BarcodeScannerProps {
   onScanSuccess: (decodedText: string) => void
   onSwitchToManual?: () => void
+  onClose?: () => void
   autoStart?: boolean
 }
 
@@ -87,6 +89,7 @@ function formatCameraError(error: unknown): string {
 export function BarcodeScanner({
   onScanSuccess,
   onSwitchToManual,
+  onClose,
   autoStart = true,
 }: BarcodeScannerProps) {
   const rawId = useId()
@@ -276,6 +279,13 @@ export function BarcodeScanner({
     })
   }, [enqueueOperation, safeStopAndClear])
 
+  const handleClose = useCallback(() => {
+    void enqueueOperation(async () => {
+      await safeStopAndClear()
+    })
+    onClose?.()
+  }, [enqueueOperation, onClose, safeStopAndClear])
+
   const handleToggleTorch = useCallback(async () => {
     const instance = scannerRef.current
     if (!instance || status !== 'scanning' || !torchSupported || togglingTorch) {
@@ -391,6 +401,16 @@ export function BarcodeScanner({
                   <span>Buscar manual</span>
                 </button>
               )}
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 text-xs font-semibold text-zinc-100 transition-colors hover:bg-zinc-800"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cerrar</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -477,6 +497,17 @@ export function BarcodeScanner({
         >
           <Search className="h-3.5 w-3.5" aria-hidden="true" />
           <span>¿Etiqueta dañada? Buscar producto manualmente</span>
+        </button>
+      )}
+
+      {onClose && (
+        <button
+          type="button"
+          onClick={handleClose}
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#E4E4E7] bg-white px-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-100 active:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Cerrar escáner</span>
         </button>
       )}
     </section>

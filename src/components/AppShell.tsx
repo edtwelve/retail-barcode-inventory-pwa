@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import {
   History,
   Loader2,
@@ -77,12 +77,22 @@ export function AppShell({ profile }: AppShellProps) {
     (import.meta.env.VITE_STORE_LOGO_URL as string | undefined)?.trim() || ''
   const tabs = profile.role === 'admin' ? ADMIN_TABS : STAFF_TABS
 
-  const [activeTabId, setActiveTabId] = useState<TabId>('vender')
+  const [activeTabId, setActiveTabId] = useState<TabId>('catalogo')
+  const [prefilledBarcode, setPrefilledBarcode] = useState<string | null>(null)
   const [signingOut, setSigningOut] = useState(false)
 
   const currentTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0]
   const CurrentIcon = currentTab.icon
   const isAdmin = profile.role === 'admin'
+
+  const handleCreateWithBarcode = useCallback((barcode: string) => {
+    setPrefilledBarcode(barcode)
+    setActiveTabId('agregar')
+  }, [])
+
+  const handleClearPrefilledBarcode = useCallback(() => {
+    setPrefilledBarcode(null)
+  }, [])
 
   async function handleSignOut() {
     setSigningOut(true)
@@ -170,11 +180,18 @@ export function AppShell({ profile }: AppShellProps) {
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-6 pb-24 print:max-w-none print:p-0">
         {currentTab.id === 'vender' ? (
           <Suspense fallback={<ViewLoaderFallback />}>
-            <SellView />
+            <SellView
+              onCreateWithBarcode={
+                isAdmin ? handleCreateWithBarcode : undefined
+              }
+            />
           </Suspense>
         ) : isAdmin && currentTab.id === 'agregar' ? (
           <Suspense fallback={<ViewLoaderFallback />}>
-            <AddInventoryView />
+            <AddInventoryView
+              prefilledBarcode={prefilledBarcode}
+              onClearPrefilledBarcode={handleClearPrefilledBarcode}
+            />
           </Suspense>
         ) : (
           <section
@@ -190,6 +207,16 @@ export function AppShell({ profile }: AppShellProps) {
             <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
               Esta sección está lista para el siguiente módulo.
             </p>
+            {currentTab.id === 'catalogo' && (
+              <button
+                type="button"
+                onClick={() => setActiveTabId('vender')}
+                className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] dark:bg-[#DC2626] dark:hover:bg-[#EF4444]"
+              >
+                <ScanBarcode className="h-4 w-4" aria-hidden="true" />
+                <span>Ir a Escanear / Vender</span>
+              </button>
+            )}
           </section>
         )}
       </main>

@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Loader2,
   Package,
+  PackagePlus,
   PackageX,
   RefreshCw,
   ScanBarcode,
@@ -86,7 +87,11 @@ function formatVariantSpecs(variant: VariantWithProduct): string {
   return parts.join(' · ')
 }
 
-export function SellView() {
+export interface SellViewProps {
+  onCreateWithBarcode?: (barcode: string) => void
+}
+
+export function SellView({ onCreateWithBarcode }: SellViewProps) {
   const [activeTab, setActiveTab] = useState<SellTab>('scan')
 
   // Scanner state
@@ -458,6 +463,17 @@ export function SellView() {
                   </p>
                 </div>
               </div>
+
+              {onCreateWithBarcode && (
+                <button
+                  type="button"
+                  onClick={() => onCreateWithBarcode(scanFeedback.barcode)}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#111113] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-zinc-800 active:bg-zinc-900 dark:bg-[#F4F4F5] dark:text-[#111113] dark:hover:bg-zinc-200"
+                >
+                  <PackagePlus className="h-4 w-4" aria-hidden="true" />
+                  <span>Agregar artículo con este código</span>
+                </button>
+              )}
 
               <div className="grid grid-cols-2 gap-2">
                 <button

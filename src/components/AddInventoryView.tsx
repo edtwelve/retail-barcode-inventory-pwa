@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -8,6 +9,7 @@ import {
 } from 'react'
 import {
   AlertCircle,
+  AlertTriangle,
   Barcode,
   Camera,
   CheckCircle2,
@@ -19,10 +21,12 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  X,
 } from 'lucide-react'
 import { compressImageToWebP } from '../lib/imageCompression'
 import { supabase } from '../lib/supabase'
 import type { Product, Variant, VariantWithProduct } from '../types/database'
+import { BarcodeScanner } from './BarcodeScanner'
 import { QrLabelSheet } from './QrLabelSheet'
 
 type FormMode = 'new-product' | 'existing-product'
@@ -140,7 +144,25 @@ async function createProductWithUniqueHandle(
   )
 }
 
-export function AddInventoryView() {
+export interface AddInventoryViewProps {
+  prefilledBarcode?: string | null
+  onClearPrefilledBarcode?: () => void
+}
+
+interface DuplicateLookupState {
+  barcode: string
+  attempt: number
+  variant: VariantWithProduct | null
+}
+
+const VARIANT_PUBLIC_SELECT =
+  'id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
+
+export function AddInventoryView({
+  prefilledBarcode = null,
+  onClearPrefilledBarcode,
+}: AddInventoryViewProps) {
+  const normalizedPrefilledBarcode = prefilledBarcode?.trim() ?? ''
   const [mode, setMode] = useState<FormMode>('new-product')
 
   // Product fields ("Nuevo modelo")
@@ -156,13 +178,25 @@ export function AddInventoryView() {
   const [selectedProductId, setSelectedProductId] = useState<string>('')
 
   // Variant fields
-  const [barcodeInput, setBarcodeInput] = useState('')
+  const [barcodeInput, setBarcodeInput] = useState(normalizedPrefilledBarcode)
+  const [appliedPrefilledBarcode, setAppliedPrefilledBarcode] = useState(
+    normalizedPrefilledBarcode
+  )
   const [skuInput, setSkuInput] = useState('')
   const [sizeInput, setSizeInput] = useState('')
   const [colorInput, setColorInput] = useState('')
   const [priceInput, setPriceInput] = useState('')
   const [costInput, setCostInput] = useState('')
   const [initialStockInput, setInitialStockInput] = useState('0')
+
+  // Barcode scanner & duplicate check state
+  const [scannerModalOpen, setScannerModalOpen] = useState(false)
+  const [barcodeToCheck, setBarcodeToCheck] = useState(
+    normalizedPrefilledBarcode
+  )
+  const [barcodeCheckAttempt, setBarcodeCheckAttempt] = useState(0)
+  const [duplicateLookupState, setDuplicateLookupState] =
+    useState<DuplicateLookupState | null>(null)
 
   // Photo state
   const [photoFile, setPhotoFile] = useState<File | null>(null)
@@ -179,6 +213,17 @@ export function AddInventoryView() {
   // QR label sheet state
   const [qrSheet, setQrSheet] = useState<QrSheetState | null>(null)
   const [loadingAllQr, setLoadingAllQr] = useState(false)
+
+  if (normalizedPrefilledBarcode !== appliedPrefilledBarcode) {
+    setAppliedPrefilledBarcode(normalizedPrefilledBarcode)
+    if (normalizedPrefilledBarcode) {
+      setBarcodeInput(normalizedPrefilledBarcode)
+      setSavedResult(null)
+      setErrorMessage(null)
+      setBarcodeToCheck(normalizedPrefilledBarcode)
+      setBarcodeCheckAttempt((prev) => prev + 1)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -233,6 +278,108 @@ export function AddInventoryView() {
         URL.revokeObjectURL(latestPreviewUrlRef.current)
       }
     }
+  }, [])
+
+  useEffect(() => {
+    if (!normalizedPrefilledBarcode) return
+    onClearPrefilledBarcode?.()
+  }, [normalizedPrefilledBarcode, onClearPrefilledBarcode])
+
+  useEffect(() => {
+    const trimmedCode = barcodeToCheck.trim()
+    if (!trimmedCode) return
+
+    let active = true
+
+    async function lookupDuplicate(code: string, attempt: number) {
+      try {
+        const { data, error } = await supabase
+          .from('variants')
+          .select(VARIANT_PUBLIC_SELECT)
+          .eq('barcode', code)
+          .maybeSingle()
+
+        if (!active) return
+
+        if (error || !data) {
+          setDuplicateLookupState({ barcode: code, attempt, variant: null })
+          return
+        }
+
+        const row = data as RawVariantWithProductRow
+        const product = Array.isArray(row.product)
+          ? row.product[0]
+          : row.product
+
+        setDuplicateLookupState({
+          barcode: code,
+          attempt,
+          variant: product
+            ? {
+                id: row.id,
+                product_id: row.product_id,
+                barcode: row.barcode,
+                is_internal_barcode: row.is_internal_barcode,
+                sku: row.sku,
+                option1_value: row.option1_value,
+                option2_value: row.option2_value,
+                price_cop: row.price_cop,
+                stock_qty: row.stock_qty,
+                image_url: row.image_url,
+                product,
+              }
+            : null,
+        })
+      } catch {
+        if (!active) return
+        setDuplicateLookupState({ barcode: code, attempt, variant: null })
+      }
+    }
+
+    void lookupDuplicate(trimmedCode, barcodeCheckAttempt)
+
+    return () => {
+      active = false
+    }
+  }, [barcodeToCheck, barcodeCheckAttempt])
+
+  useEffect(() => {
+    if (!scannerModalOpen) return
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setScannerModalOpen(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [scannerModalOpen])
+
+  const checkingBarcode =
+    barcodeToCheck.trim() !== '' &&
+    (duplicateLookupState === null ||
+      duplicateLookupState.barcode !== barcodeToCheck.trim() ||
+      duplicateLookupState.attempt !== barcodeCheckAttempt)
+
+  const duplicateVariant =
+    barcodeToCheck.trim() !== '' &&
+    duplicateLookupState !== null &&
+    duplicateLookupState.barcode === barcodeToCheck.trim() &&
+    duplicateLookupState.attempt === barcodeCheckAttempt &&
+    barcodeInput.trim() === barcodeToCheck.trim()
+      ? duplicateLookupState.variant
+      : null
+
+  const handleScannerSuccess = useCallback((decodedText: string) => {
+    const trimmed = decodedText.trim()
+    setScannerModalOpen(false)
+    if (!trimmed) return
+
+    setBarcodeInput(trimmed)
+    setErrorMessage(null)
+    setBarcodeToCheck(trimmed)
+    setBarcodeCheckAttempt((prev) => prev + 1)
   }, [])
 
   const products = useMemo(
@@ -297,6 +444,8 @@ export function AddInventoryView() {
   }
 
   const resetVariantFields = () => {
+    setBarcodeToCheck('')
+    setDuplicateLookupState(null)
     setBarcodeInput('')
     setSkuInput('')
     setSizeInput('')
@@ -970,24 +1119,94 @@ export function AddInventoryView() {
             >
               Código de barras (opcional)
             </label>
-            <div className="relative">
-              <Barcode
-                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
-                aria-hidden="true"
-              />
-              <input
-                id="variant-barcode"
-                type="text"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Barcode
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
+                  aria-hidden="true"
+                />
+                <input
+                  id="variant-barcode"
+                  type="text"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  disabled={submitting}
+                  value={barcodeInput}
+                  onChange={(event) => {
+                    const nextValue = event.target.value
+                    setBarcodeInput(nextValue)
+                    if (nextValue.trim() !== barcodeToCheck.trim()) {
+                      setBarcodeToCheck('')
+                    }
+                  }}
+                  placeholder="Escanea o escribe el código (o déjalo vacío)"
+                  className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white pl-11 pr-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                />
+              </div>
+              <button
+                type="button"
                 disabled={submitting}
-                value={barcodeInput}
-                onChange={(event) => setBarcodeInput(event.target.value)}
-                placeholder="Escanea o escribe el código (o déjalo vacío)"
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white pl-11 pr-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
-              />
+                onClick={() => setScannerModalOpen(true)}
+                className="inline-flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#B91C1C] px-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] disabled:opacity-60 dark:bg-[#DC2626] dark:hover:bg-[#EF4444]"
+              >
+                <Camera className="h-4 w-4" aria-hidden="true" />
+                <span>Escanear</span>
+              </button>
             </div>
+            {checkingBarcode && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span>Verificando si el código ya existe en inventario...</span>
+              </p>
+            )}
+            {duplicateVariant && (
+              <div
+                role="alert"
+                className="rounded-xl bg-amber-50 p-3.5 text-amber-950 ring-1 ring-amber-300 space-y-1.5 dark:bg-amber-950/45 dark:text-amber-100 dark:ring-amber-800/80"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-xs font-bold text-amber-950 dark:text-amber-100">
+                      Este código ya está registrado en inventario
+                    </p>
+                    <p className="text-xs text-amber-900 dark:text-amber-200">
+                      <strong className="font-semibold">
+                        {duplicateVariant.product.vendor
+                          ? `${duplicateVariant.product.vendor} · `
+                          : ''}
+                        {duplicateVariant.product.title}
+                      </strong>
+                      {duplicateVariant.option1_value
+                        ? ` — Talla ${duplicateVariant.option1_value}`
+                        : ''}
+                      {duplicateVariant.option2_value
+                        ? ` · ${duplicateVariant.option2_value}`
+                        : ''}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-900/90 dark:text-amber-200/90">
+                      <span>
+                        Stock actual:{' '}
+                        <strong className="font-semibold">
+                          {duplicateVariant.stock_qty}
+                        </strong>
+                      </span>
+                      <span className="font-mono">
+                        Código: {duplicateVariant.barcode}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Déjalo vacío para zapatillas o artículos sin etiqueta: se generará
               un código QR interno.
@@ -1229,6 +1448,47 @@ export function AddInventoryView() {
           )}
         </button>
       </form>
+
+      {scannerModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Escanear código de barras"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setScannerModalOpen(false)
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-[#F5F5F6] p-3.5 shadow-2xl ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#0B0B0D] dark:ring-[#27272A]">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
+                  Escanear código de barras
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Apunta a la etiqueta para completar el campo
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScannerModalOpen(false)}
+                aria-label="Cerrar escáner"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-[#111113] transition-colors hover:bg-zinc-100 dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <BarcodeScanner
+              autoStart={true}
+              onScanSuccess={handleScannerSuccess}
+              onClose={() => setScannerModalOpen(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
