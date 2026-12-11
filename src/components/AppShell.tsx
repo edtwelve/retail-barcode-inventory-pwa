@@ -20,10 +20,18 @@ const SellView = lazy(() =>
   import('./SellView').then((module) => ({ default: module.SellView }))
 )
 
+const CatalogView = lazy(() =>
+  import('./CatalogView').then((module) => ({ default: module.CatalogView }))
+)
+
 const AddInventoryView = lazy(() =>
   import('./AddInventoryView').then((module) => ({
     default: module.AddInventoryView,
   }))
+)
+
+const HistoryView = lazy(() =>
+  import('./HistoryView').then((module) => ({ default: module.HistoryView }))
 )
 
 function ViewLoaderFallback() {
@@ -82,8 +90,11 @@ export function AppShell({ profile }: AppShellProps) {
   const [signingOut, setSigningOut] = useState(false)
 
   const currentTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0]
-  const CurrentIcon = currentTab.icon
   const isAdmin = profile.role === 'admin'
+
+  const handleOpenScanner = useCallback(() => {
+    setActiveTabId('vender')
+  }, [])
 
   const handleCreateWithBarcode = useCallback((barcode: string) => {
     setPrefilledBarcode(barcode)
@@ -186,6 +197,13 @@ export function AppShell({ profile }: AppShellProps) {
               }
             />
           </Suspense>
+        ) : currentTab.id === 'catalogo' ? (
+          <Suspense fallback={<ViewLoaderFallback />}>
+            <CatalogView
+              profile={profile}
+              onOpenScanner={handleOpenScanner}
+            />
+          </Suspense>
         ) : isAdmin && currentTab.id === 'agregar' ? (
           <Suspense fallback={<ViewLoaderFallback />}>
             <AddInventoryView
@@ -194,30 +212,9 @@ export function AppShell({ profile }: AppShellProps) {
             />
           </Suspense>
         ) : (
-          <section
-            aria-label={currentTab.label}
-            className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]"
-          >
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#B91C1C]/10 text-[#B91C1C] dark:bg-[#DC2626]/20 dark:text-[#EF4444]">
-              <CurrentIcon className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h1 className="text-lg font-semibold text-[#111113] dark:text-[#F4F4F5]">
-              {currentTab.label}
-            </h1>
-            <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
-              Esta sección está lista para el siguiente módulo.
-            </p>
-            {currentTab.id === 'catalogo' && (
-              <button
-                type="button"
-                onClick={() => setActiveTabId('vender')}
-                className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] dark:bg-[#DC2626] dark:hover:bg-[#EF4444]"
-              >
-                <ScanBarcode className="h-4 w-4" aria-hidden="true" />
-                <span>Ir a Escanear / Vender</span>
-              </button>
-            )}
-          </section>
+          <Suspense fallback={<ViewLoaderFallback />}>
+            <HistoryView profile={profile} />
+          </Suspense>
         )}
       </main>
 

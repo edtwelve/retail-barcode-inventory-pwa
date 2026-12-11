@@ -40,6 +40,13 @@ export interface VariantWithProduct extends Variant {
   product: Product
 }
 
+export type MovementType =
+  | 'entrada'
+  | 'venta'
+  | 'reserva'
+  | 'ajuste'
+  | 'devolucion'
+
 export type PaymentMethod =
   | 'efectivo'
   | 'nequi'
@@ -67,5 +74,47 @@ export interface RegisterSaleResult {
   payment_status: PaymentStatus
   note: string | null
   created_at?: string
+}
+
+export interface InventoryMovementWithDetails {
+  id: string
+  variant_id: string
+  user_id: string | null
+  movement_type: MovementType
+  quantity_delta: number
+  stock_after: number | null
+  list_price_cop: number | null
+  sale_price_cop: number | null
+  discount_cop: number
+  total_cop: number | null
+  amount_paid_cop: number
+  balance_due_cop: number
+  payment_method: PaymentMethod | null
+  payment_status: PaymentStatus | null
+  note: string | null
+  created_at: string
+  variant: VariantWithProduct | null
+  profile: Pick<UserProfile, 'full_name'> | null
+}
+
+export interface ShopifyExportRow {
+  Handle: string
+  Title: string
+  Vendor: string | null
+  Published?: string | boolean | null
+  'Option1 Name': string | null
+  'Option1 Value': string | null
+  'Option2 Name': string | null
+  'Option2 Value': string | null
+  'Variant SKU': string | null
+  'Variant Inventory Tracker'?: string | null
+  'Variant Inventory Qty': number
+  'Variant Inventory Policy'?: string | null
+  'Variant Fulfillment Service'?: string | null
+  'Variant Price': number
+  'Variant Barcode': string | null
+  'Image Src': string | null
+  Status?: string | null
+  [key: string]: string | number | boolean | null | undefined
 }
 
