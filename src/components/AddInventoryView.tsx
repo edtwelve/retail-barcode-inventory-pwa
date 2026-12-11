@@ -1,0 +1,1227 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react'
+import {
+  AlertCircle,
+  Barcode,
+  Camera,
+  CheckCircle2,
+  Loader2,
+  Minus,
+  PackagePlus,
+  Plus,
+  QrCode,
+  RefreshCw,
+  Search,
+  Trash2,
+} from 'lucide-react'
+import { compressImageToWebP } from '../lib/imageCompression'
+import { supabase } from '../lib/supabase'
+import type { Product, Variant, VariantWithProduct } from '../types/database'
+import { QrLabelSheet } from './QrLabelSheet'
+
+type FormMode = 'new-product' | 'existing-product'
+
+interface SavedResult {
+  variantWithProduct: VariantWithProduct
+  initialStockRegistered: number
+  costRegistered: number | null
+  warnings: string[]
+}
+
+interface QrSheetState {
+  title: string
+  variants: VariantWithProduct[]
+}
+
+interface RawVariantWithProductRow extends Variant {
+  product: Product | Product[] | null
+}
+
+interface ProductsLoadState {
+  attempt: number
+  items: Product[]
+  error: string | null
+}
+
+const copFormatter = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0,
+})
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+function buildProductSlug(vendor: string, title: string): string {
+  const slug = `${vendor} ${title}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+  return slug || 'producto'
+}
+
+function parseNonNegativeInt(raw: string): number | null {
+  const digits = raw.replace(/[.\s,]/g, '').trim()
+  if (!digits || !/^\d+$/.test(digits)) {
+    return null
+  }
+  const value = Number.parseInt(digits, 10)
+  return Number.isSafeInteger(value) && value >= 0 ? value : null
+}
+
+function generateShortSuffix(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().slice(0, 4)
+  }
+  return Math.random().toString(36).slice(2, 6)
+}
+
+function generateUploadId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+async function createProductWithUniqueHandle(
+  vendor: string,
+  title: string
+): Promise<Product> {
+  const baseHandle = buildProductSlug(vendor, title)
+  const maxAttempts = 6
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const handle =
+      attempt === 0 ? baseHandle : `${baseHandle}-${generateShortSuffix()}`
+
+    const { data, error } = await supabase
+      .from('products')
+      .insert({
+        handle,
+        title,
+        vendor,
+      })
+      .select('id, handle, title, vendor')
+      .single()
+
+    if (!error && data) {
+      return data as Product
+    }
+
+    const combinedError =
+      `${error?.message ?? ''} ${error?.details ?? ''}`.toLowerCase()
+    const isHandleCollision =
+      error?.code === '23505' &&
+      (combinedError.includes('handle') || combinedError.includes('duplicate'))
+
+    if (!isHandleCollision) {
+      throw new Error(
+        error?.message || 'No se pudo crear el producto en el catálogo.'
+      )
+    }
+  }
+
+  throw new Error(
+    'No se pudo generar un identificador único para el producto. Intenta nuevamente.'
+  )
+}
+
+export function AddInventoryView() {
+  const [mode, setMode] = useState<FormMode>('new-product')
+
+  // Product fields ("Nuevo modelo")
+  const [vendor, setVendor] = useState('')
+  const [title, setTitle] = useState('')
+
+  // Existing product picker ("Agregar talla/color")
+  const [productsAttempt, setProductsAttempt] = useState(0)
+  const [productsState, setProductsState] = useState<ProductsLoadState | null>(
+    null
+  )
+  const [productSearch, setProductSearch] = useState('')
+  const [selectedProductId, setSelectedProductId] = useState<string>('')
+
+  // Variant fields
+  const [barcodeInput, setBarcodeInput] = useState('')
+  const [skuInput, setSkuInput] = useState('')
+  const [sizeInput, setSizeInput] = useState('')
+  const [colorInput, setColorInput] = useState('')
+  const [priceInput, setPriceInput] = useState('')
+  const [costInput, setCostInput] = useState('')
+  const [initialStockInput, setInitialStockInput] = useState('0')
+
+  // Photo state
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const latestPreviewUrlRef = useRef<string | null>(null)
+
+  // Submission & status state
+  const [submitting, setSubmitting] = useState(false)
+  const [submitStep, setSubmitStep] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [savedResult, setSavedResult] = useState<SavedResult | null>(null)
+
+  // QR label sheet state
+  const [qrSheet, setQrSheet] = useState<QrSheetState | null>(null)
+  const [loadingAllQr, setLoadingAllQr] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    async function fetchProducts(attempt: number) {
+      try {
+        const { data, error } = await supabase
+          .from('products')
+          .select('id, handle, title, vendor')
+          .order('title', { ascending: true })
+
+        if (!active) return
+
+        if (error) {
+          setProductsState((prev) => ({
+            attempt,
+            items: prev?.items ?? [],
+            error: 'No se pudo cargar la lista de modelos existentes.',
+          }))
+          return
+        }
+
+        setProductsState({
+          attempt,
+          items: (data ?? []) as Product[],
+          error: null,
+        })
+      } catch {
+        if (!active) return
+        setProductsState((prev) => ({
+          attempt,
+          items: prev?.items ?? [],
+          error: 'Error de conexión al consultar los modelos existentes.',
+        }))
+      }
+    }
+
+    void fetchProducts(productsAttempt)
+
+    return () => {
+      active = false
+    }
+  }, [productsAttempt])
+
+  useEffect(() => {
+    latestPreviewUrlRef.current = photoPreviewUrl
+  }, [photoPreviewUrl])
+
+  useEffect(() => {
+    return () => {
+      if (latestPreviewUrlRef.current) {
+        URL.revokeObjectURL(latestPreviewUrlRef.current)
+      }
+    }
+  }, [])
+
+  const products = useMemo(
+    () => productsState?.items ?? [],
+    [productsState]
+  )
+  const loadingProducts =
+    productsState === null || productsState.attempt !== productsAttempt
+  const productsError =
+    productsState !== null && productsState.attempt === productsAttempt
+      ? productsState.error
+      : null
+
+  const refreshProducts = () => {
+    setProductsAttempt((prev) => prev + 1)
+  }
+
+  const filteredProducts = useMemo(() => {
+    const query = normalizeSearchText(productSearch)
+    if (!query) return products
+
+    return products.filter((product) => {
+      const haystack = normalizeSearchText(
+        `${product.vendor ?? ''} ${product.title} ${product.handle}`
+      )
+      return haystack.includes(query)
+    })
+  }, [products, productSearch])
+
+  const selectedProduct = useMemo(
+    () => products.find((product) => product.id === selectedProductId) ?? null,
+    [products, selectedProductId]
+  )
+
+  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage('Selecciona un archivo de imagen válido.')
+      return
+    }
+
+    if (photoPreviewUrl) {
+      URL.revokeObjectURL(photoPreviewUrl)
+    }
+
+    setErrorMessage(null)
+    setPhotoFile(file)
+    setPhotoPreviewUrl(URL.createObjectURL(file))
+  }
+
+  const clearPhoto = () => {
+    if (photoPreviewUrl) {
+      URL.revokeObjectURL(photoPreviewUrl)
+    }
+    setPhotoFile(null)
+    setPhotoPreviewUrl(null)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
+  const resetVariantFields = () => {
+    setBarcodeInput('')
+    setSkuInput('')
+    setSizeInput('')
+    setColorInput('')
+    setPriceInput('')
+    setCostInput('')
+    setInitialStockInput('0')
+    clearPhoto()
+  }
+
+  const adjustInitialStock = (delta: number) => {
+    const current = parseNonNegativeInt(initialStockInput) ?? 0
+    const next = Math.max(0, current + delta)
+    setInitialStockInput(String(next))
+  }
+
+  const openAllInternalQrLabels = async () => {
+    setLoadingAllQr(true)
+    setErrorMessage(null)
+
+    try {
+      const { data, error } = await supabase
+        .from('variants')
+        .select(
+          'id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
+        )
+        .eq('is_internal_barcode', true)
+        .order('barcode', { ascending: true })
+
+      if (error) {
+        setErrorMessage(
+          'No se pudieron cargar las etiquetas QR internas. Intenta nuevamente.'
+        )
+        return
+      }
+
+      const rows = (data ?? []) as RawVariantWithProductRow[]
+      const normalized: VariantWithProduct[] = []
+
+      for (const row of rows) {
+        const product = Array.isArray(row.product)
+          ? row.product[0]
+          : row.product
+        if (!product) continue
+
+        normalized.push({
+          id: row.id,
+          product_id: row.product_id,
+          barcode: row.barcode,
+          is_internal_barcode: row.is_internal_barcode,
+          sku: row.sku,
+          option1_value: row.option1_value,
+          option2_value: row.option2_value,
+          price_cop: row.price_cop,
+          stock_qty: row.stock_qty,
+          image_url: row.image_url,
+          product,
+        })
+      }
+
+      setQrSheet({
+        title: 'Todas las etiquetas QR internas',
+        variants: normalized,
+      })
+    } catch {
+      setErrorMessage(
+        'Error de conexión al consultar las etiquetas QR internas.'
+      )
+    } finally {
+      setLoadingAllQr(false)
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setErrorMessage(null)
+
+    const trimmedVendor = vendor.trim()
+    const trimmedTitle = title.trim()
+    const trimmedBarcode = barcodeInput.trim()
+    const trimmedSku = skuInput.trim()
+    const trimmedSize = sizeInput.trim()
+    const trimmedColor = colorInput.trim()
+
+    if (mode === 'new-product') {
+      if (!trimmedVendor) {
+        setErrorMessage('Ingresa la marca del modelo (ej. Nike, Adidas).')
+        return
+      }
+      if (!trimmedTitle) {
+        setErrorMessage('Ingresa el nombre o referencia del modelo.')
+        return
+      }
+    } else if (!selectedProduct) {
+      setErrorMessage('Selecciona un modelo existente antes de guardar.')
+      return
+    }
+
+    if (!trimmedSize) {
+      setErrorMessage('La talla es obligatoria.')
+      return
+    }
+
+    const parsedPrice = parseNonNegativeInt(priceInput)
+    if (parsedPrice === null || parsedPrice <= 0) {
+      setErrorMessage('Ingresa un precio de venta válido en COP mayor a 0.')
+      return
+    }
+
+    let parsedCost: number | null = null
+    if (costInput.trim() !== '') {
+      parsedCost = parseNonNegativeInt(costInput)
+      if (parsedCost === null) {
+        setErrorMessage('Ingresa un costo de compra válido en COP (número entero).')
+        return
+      }
+    }
+
+    const parsedInitialStock =
+      initialStockInput.trim() === ''
+        ? 0
+        : parseNonNegativeInt(initialStockInput)
+
+    if (parsedInitialStock === null) {
+      setErrorMessage(
+        'Las unidades iniciales deben ser un número entero mayor o igual a 0.'
+      )
+      return
+    }
+
+    setSubmitting(true)
+    setSubmitStep('Validando información...')
+
+    try {
+      let compressedBlob: Blob | null = null
+      if (photoFile) {
+        setSubmitStep('Comprimiendo foto a WebP...')
+        compressedBlob = await compressImageToWebP(photoFile)
+      }
+
+      let targetProduct: Product
+      if (mode === 'new-product') {
+        setSubmitStep('Creando modelo...')
+        targetProduct = await createProductWithUniqueHandle(
+          trimmedVendor,
+          trimmedTitle
+        )
+        setProductsState((prev) => ({
+          attempt: prev?.attempt ?? productsAttempt,
+          items: [...(prev?.items ?? []), targetProduct].sort((a, b) =>
+            a.title.localeCompare(b.title, 'es')
+          ),
+          error: null,
+        }))
+      } else {
+        targetProduct = selectedProduct as Product
+      }
+
+      let imageUrl: string | null = null
+      if (compressedBlob) {
+        setSubmitStep('Subiendo foto...')
+        const storagePath = `${targetProduct.id}/${generateUploadId()}.webp`
+        const { error: uploadError } = await supabase.storage
+          .from('product-images')
+          .upload(storagePath, compressedBlob, {
+            contentType: 'image/webp',
+            upsert: false,
+          })
+
+        if (uploadError) {
+          throw new Error(
+            `No se pudo subir la imagen al almacenamiento: ${uploadError.message}`
+          )
+        }
+
+        const { data: publicUrlData } = supabase.storage
+          .from('product-images')
+          .getPublicUrl(storagePath)
+        imageUrl = publicUrlData.publicUrl
+      }
+
+      setSubmitStep('Registrando variante...')
+      const { data: createdVariantData, error: variantError } = await supabase
+        .from('variants')
+        .insert({
+          product_id: targetProduct.id,
+          barcode: trimmedBarcode || '',
+          sku: trimmedSku || null,
+          option1_value: trimmedSize,
+          option2_value: trimmedColor || null,
+          price_cop: parsedPrice,
+          stock_qty: 0,
+          image_url: imageUrl,
+        })
+        .select()
+        .single()
+
+      if (variantError || !createdVariantData) {
+        if (variantError?.code === '23505') {
+          throw new Error(
+            'Ya existe una variante con ese código de barras o SKU.'
+          )
+        }
+        throw new Error(
+          variantError?.message || 'No se pudo registrar la variante.'
+        )
+      }
+
+      const createdVariant = createdVariantData as Variant
+      const warnings: string[] = []
+
+      if (parsedCost !== null) {
+        setSubmitStep('Guardando costo de compra...')
+        const { error: costError } = await supabase
+          .from('variant_costs')
+          .insert({
+            variant_id: createdVariant.id,
+            cost_cop: parsedCost,
+          })
+
+        if (costError) {
+          warnings.push(
+            `La variante se creó, pero no se pudo guardar el costo: ${costError.message}`
+          )
+        }
+      }
+
+      let stockRegistered = 0
+      if (parsedInitialStock > 0) {
+        setSubmitStep('Registrando entrada inicial en Kardex...')
+        const { error: stockError } = await supabase.rpc('admin_adjust_stock', {
+          p_variant_id: createdVariant.id,
+          p_movement_type: 'entrada',
+          p_quantity_delta: parsedInitialStock,
+          p_note: 'Inventario inicial',
+        })
+
+        if (stockError) {
+          warnings.push(
+            `La variante se creó con stock 0, pero falló la entrada inicial en Kardex: ${stockError.message}`
+          )
+        } else {
+          stockRegistered = parsedInitialStock
+        }
+      }
+
+      const variantWithProduct: VariantWithProduct = {
+        ...createdVariant,
+        stock_qty: stockRegistered,
+        product: targetProduct,
+      }
+
+      setSavedResult({
+        variantWithProduct,
+        initialStockRegistered: stockRegistered,
+        costRegistered: parsedCost,
+        warnings,
+      })
+
+      resetVariantFields()
+      if (mode === 'new-product') {
+        setVendor('')
+        setTitle('')
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Ocurrió un error inesperado al guardar.'
+      setErrorMessage(message)
+    } finally {
+      setSubmitting(false)
+      setSubmitStep(null)
+    }
+  }
+
+  if (qrSheet) {
+    return (
+      <QrLabelSheet
+        title={qrSheet.title}
+        variants={qrSheet.variants}
+        onClose={() => setQrSheet(null)}
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-slate-900">
+            Agregar inventario
+          </h1>
+          <p className="text-xs text-slate-500">
+            Crea modelos, tallas, costos y etiquetas QR internas
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={loadingAllQr}
+          onClick={() => void openAllInternalQrLabels()}
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60"
+        >
+          {loadingAllQr ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>QR internos</span>
+        </button>
+      </div>
+
+      {savedResult && (
+        <section
+          aria-live="polite"
+          className="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200 space-y-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2
+              className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-bold text-emerald-950">
+                Artículo registrado correctamente
+              </h2>
+              <p className="mt-0.5 text-xs text-emerald-900">
+                {savedResult.variantWithProduct.product.vendor
+                  ? `${savedResult.variantWithProduct.product.vendor} · `
+                  : ''}
+                {savedResult.variantWithProduct.product.title} — Talla{' '}
+                {savedResult.variantWithProduct.option1_value}
+                {savedResult.variantWithProduct.option2_value
+                  ? ` · ${savedResult.variantWithProduct.option2_value}`
+                  : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-white p-3 ring-1 ring-emerald-200/80 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500">
+                Código asignado
+              </span>
+              {savedResult.variantWithProduct.is_internal_barcode && (
+                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-800">
+                  QR interno
+                </span>
+              )}
+            </div>
+            <p className="font-mono text-base font-bold tracking-wider text-slate-900">
+              {savedResult.variantWithProduct.barcode}
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-slate-600">
+              <span>
+                Venta:{' '}
+                <strong className="text-slate-900">
+                  {copFormatter.format(savedResult.variantWithProduct.price_cop)}
+                </strong>
+              </span>
+              {savedResult.costRegistered !== null && (
+                <span>
+                  Costo:{' '}
+                  <strong className="text-slate-900">
+                    {copFormatter.format(savedResult.costRegistered)}
+                  </strong>
+                </span>
+              )}
+              <span>
+                Stock inicial:{' '}
+                <strong className="text-slate-900">
+                  {savedResult.initialStockRegistered}
+                </strong>
+              </span>
+            </div>
+          </div>
+
+          {savedResult.warnings.length > 0 && (
+            <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200 space-y-1">
+              {savedResult.warnings.map((warning) => (
+                <p key={warning}>{warning}</p>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            {savedResult.variantWithProduct.is_internal_barcode && (
+              <button
+                type="button"
+                onClick={() =>
+                  setQrSheet({
+                    title: 'Etiqueta QR recién creada',
+                    variants: [savedResult.variantWithProduct],
+                  })
+                }
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 active:bg-indigo-800"
+              >
+                <QrCode className="h-5 w-5" aria-hidden="true" />
+                <span>Abrir etiqueta QR para imprimir</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={loadingAllQr}
+              onClick={() => void openAllInternalQrLabels()}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-60"
+            >
+              {loadingAllQr ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <QrCode className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>Ver todas las etiquetas QR internas</span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('existing-product')
+                  setSelectedProductId(savedResult.variantWithProduct.product.id)
+                  setSavedResult(null)
+                }}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100/50"
+              >
+                + Otra talla/color
+              </button>
+              <button
+                type="button"
+                onClick={() => setSavedResult(null)}
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                Cerrar aviso
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div
+        role="tablist"
+        aria-label="Modo de registro"
+        className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/80 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'new-product'}
+          onClick={() => {
+            setMode('new-product')
+            setErrorMessage(null)
+          }}
+          className={`h-11 rounded-xl text-sm font-semibold transition-all ${
+            mode === 'new-product'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Nuevo modelo
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'existing-product'}
+          onClick={() => {
+            setMode('existing-product')
+            setErrorMessage(null)
+          }}
+          className={`h-11 rounded-xl text-sm font-semibold transition-all ${
+            mode === 'existing-product'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Agregar talla/color
+        </button>
+      </div>
+
+      <form
+        onSubmit={(event) => void handleSubmit(event)}
+        noValidate
+        className="space-y-4"
+      >
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-700 ring-1 ring-red-200"
+          >
+            <AlertCircle
+              className="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+              aria-hidden="true"
+            />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {mode === 'new-product' ? (
+          <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900">
+              Datos del modelo
+            </h2>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="product-vendor"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Marca <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="product-vendor"
+                type="text"
+                required
+                disabled={submitting}
+                value={vendor}
+                onChange={(event) => setVendor(event.target.value)}
+                placeholder="Ej. Nike, Adidas, Zara"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="product-title"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Nombre del modelo <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="product-title"
+                type="text"
+                required
+                disabled={submitting}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="Ej. Air Force 1 Low Blanco"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              />
+            </div>
+
+            {(vendor.trim() || title.trim()) && (
+              <p className="text-xs text-slate-500">
+                Handle sugerido:{' '}
+                <span className="font-mono font-medium text-slate-700">
+                  {buildProductSlug(vendor.trim(), title.trim())}
+                </span>
+              </p>
+            )}
+          </section>
+        ) : (
+          <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900">
+                Seleccionar modelo existente
+              </h2>
+              <button
+                type="button"
+                disabled={loadingProducts}
+                onClick={refreshProducts}
+                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${loadingProducts ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>Actualizar</span>
+              </button>
+            </div>
+
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={productSearch}
+                onChange={(event) => setProductSearch(event.target.value)}
+                placeholder="Buscar por marca o nombre..."
+                aria-label="Buscar modelo existente"
+                className="h-11 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+              />
+            </div>
+
+            {productsError && (
+              <p className="text-xs text-red-600">{productsError}</p>
+            )}
+
+            {selectedProduct && (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-indigo-50 px-3 py-2.5 ring-1 ring-indigo-200">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">
+                    Modelo seleccionado
+                  </p>
+                  <p className="truncate text-sm font-bold text-indigo-950">
+                    {selectedProduct.vendor
+                      ? `${selectedProduct.vendor} · `
+                      : ''}
+                    {selectedProduct.title}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProductId('')}
+                  className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-100/60"
+                >
+                  Cambiar
+                </button>
+              </div>
+            )}
+
+            {!selectedProduct && (
+              <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                {loadingProducts ? (
+                  <div className="flex items-center justify-center gap-2 py-6 text-xs text-slate-500">
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                    <span>Cargando modelos...</span>
+                  </div>
+                ) : filteredProducts.length === 0 ? (
+                  <p className="px-3 py-5 text-center text-xs text-slate-500">
+                    {products.length === 0
+                      ? 'Todavía no hay modelos registrados. Crea uno en "Nuevo modelo".'
+                      : 'No hay modelos que coincidan con tu búsqueda.'}
+                  </p>
+                ) : (
+                  filteredProducts.map((product) => (
+                    <button
+                      key={product.id}
+                      type="button"
+                      onClick={() => setSelectedProductId(product.id)}
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left transition-colors hover:bg-slate-50 active:bg-slate-100"
+                    >
+                      <div className="min-w-0">
+                        {product.vendor && (
+                          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            {product.vendor}
+                          </p>
+                        )}
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {product.title}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
+                        Elegir
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/80 space-y-4">
+          <h2 className="text-sm font-bold text-slate-900">
+            Datos de la variante
+          </h2>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="variant-barcode"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Código de barras (opcional)
+            </label>
+            <div className="relative">
+              <Barcode
+                className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                id="variant-barcode"
+                type="text"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                disabled={submitting}
+                value={barcodeInput}
+                onChange={(event) => setBarcodeInput(event.target.value)}
+                placeholder="Escanea o escribe el código (o déjalo vacío)"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              />
+            </div>
+            <p className="text-xs text-slate-500">
+              Déjalo vacío para zapatillas o artículos sin etiqueta: se generará
+              un código QR interno.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="variant-size"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Talla <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="variant-size"
+                type="text"
+                required
+                disabled={submitting}
+                value={sizeInput}
+                onChange={(event) => setSizeInput(event.target.value)}
+                placeholder="Ej. 40, M, Única"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="variant-color"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Color (opcional)
+              </label>
+              <input
+                id="variant-color"
+                type="text"
+                disabled={submitting}
+                value={colorInput}
+                onChange={(event) => setColorInput(event.target.value)}
+                placeholder="Ej. Negro, Blanco"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="variant-sku"
+              className="block text-sm font-medium text-slate-700"
+            >
+              SKU interno / referencia (opcional)
+            </label>
+            <input
+              id="variant-sku"
+              type="text"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              disabled={submitting}
+              value={skuInput}
+              onChange={(event) => setSkuInput(event.target.value)}
+              placeholder="Ej. NK-AF1-40-BL"
+              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="variant-price"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Precio venta (COP) <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="variant-price"
+                type="text"
+                inputMode="numeric"
+                required
+                disabled={submitting}
+                value={priceInput}
+                onChange={(event) => setPriceInput(event.target.value)}
+                placeholder="Ej. 185000"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="variant-cost"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Costo compra (COP)
+              </label>
+              <input
+                id="variant-cost"
+                type="text"
+                inputMode="numeric"
+                disabled={submitting}
+                value={costInput}
+                onChange={(event) => setCostInput(event.target.value)}
+                placeholder="Opcional"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="variant-initial-stock"
+              className="block text-sm font-medium text-slate-700"
+            >
+              Unidades iniciales (Kardex)
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => adjustInitialStock(-1)}
+                aria-label="Disminuir unidades iniciales"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50"
+              >
+                <Minus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <input
+                id="variant-initial-stock"
+                type="text"
+                inputMode="numeric"
+                disabled={submitting}
+                value={initialStockInput}
+                onChange={(event) => setInitialStockInput(event.target.value)}
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-center text-base font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+              />
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => adjustInitialStock(1)}
+                aria-label="Aumentar unidades iniciales"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Si ingresas más de 0, el stock se acreditará automáticamente como
+              entrada de inventario inicial en el Kardex.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-sm font-medium text-slate-700">
+              Foto del artículo (opcional)
+            </span>
+
+            <input
+              ref={fileInputRef}
+              id="variant-photo"
+              type="file"
+              accept="image/*"
+              disabled={submitting}
+              onChange={handlePhotoChange}
+              className="sr-only"
+            />
+
+            {photoPreviewUrl ? (
+              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                <img
+                  src={photoPreviewUrl}
+                  alt="Vista previa de la foto"
+                  className="h-20 w-20 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+                />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="truncate text-xs font-medium text-slate-700">
+                    {photoFile?.name || 'Foto seleccionada'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Se comprimirá automáticamente a WebP (máx. 800px).
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="variant-photo"
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Cambiar</span>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={clearPhoto}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Quitar</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <label
+                htmlFor="variant-photo"
+                className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-4 text-center transition-colors hover:bg-slate-100/70 active:bg-slate-100"
+              >
+                <Camera className="h-6 w-6 text-slate-500" aria-hidden="true" />
+                <span className="text-sm font-semibold text-slate-700">
+                  Tomar foto o elegir de galería
+                </span>
+                <span className="text-xs text-slate-500">
+                  Compresión automática a WebP antes de subir
+                </span>
+              </label>
+            )}
+          </div>
+        </section>
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-base font-semibold text-white shadow-sm transition-colors hover:bg-slate-800 active:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          {submitting ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              <span>{submitStep || 'Guardando...'}</span>
+            </>
+          ) : (
+            <>
+              <PackagePlus className="h-5 w-5" aria-hidden="true" />
+              <span>
+                {mode === 'new-product'
+                  ? 'Crear modelo y variante'
+                  : 'Guardar variante'}
+              </span>
+            </>
+          )}
+        </button>
+      </form>
+    </div>
+  )
+}

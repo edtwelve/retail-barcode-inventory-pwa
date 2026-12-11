@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import type { UserProfile } from '../types/database'
+import { AddInventoryView } from './AddInventoryView'
 
 type TabId = 'vender' | 'catalogo' | 'agregar' | 'historial' | 'mis-ventas'
 
@@ -54,8 +55,8 @@ export function AppShell({ profile }: AppShellProps) {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-50 flex flex-col">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div className="min-h-dvh bg-slate-50 flex flex-col print:min-h-0 print:bg-white">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
         <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-3 px-4">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold leading-tight text-slate-900">
@@ -91,26 +92,30 @@ export function AppShell({ profile }: AppShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-6 pb-24">
-        <section
-          aria-label={currentTab.label}
-          className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200/80"
-        >
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-800">
-            <CurrentIcon className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-lg font-semibold text-slate-900">
-            {currentTab.label}
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            Esta sección está lista para el siguiente módulo.
-          </p>
-        </section>
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-6 pb-24 print:max-w-none print:p-0">
+        {isAdmin && currentTab.id === 'agregar' ? (
+          <AddInventoryView />
+        ) : (
+          <section
+            aria-label={currentTab.label}
+            className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200/80"
+          >
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-800">
+              <CurrentIcon className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h1 className="text-lg font-semibold text-slate-900">
+              {currentTab.label}
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-500">
+              Esta sección está lista para el siguiente módulo.
+            </p>
+          </section>
+        )}
       </main>
 
       <nav
         aria-label="Navegación principal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)] print:hidden"
       >
         <div
           className={`mx-auto grid max-w-lg ${
