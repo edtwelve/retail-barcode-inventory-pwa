@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import {
+  Download,
   History,
   Loader2,
   LogOut,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
+import { usePwaInstall } from '../hooks/usePwaInstall'
 import type { UserProfile } from '../types/database'
 
 const SellView = lazy(() =>
@@ -80,6 +82,7 @@ interface AppShellProps {
 export function AppShell({ profile }: AppShellProps) {
   const { signOut } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const { canInstall, promptInstall } = usePwaInstall()
   const storeName = import.meta.env.VITE_STORE_NAME || 'Inventario'
   const storeLogoUrl =
     (import.meta.env.VITE_STORE_LOGO_URL as string | undefined)?.trim() || ''
@@ -151,6 +154,22 @@ export function AppShell({ profile }: AppShellProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                aria-label="Instalar aplicación"
+                title="Instalar aplicación"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-white px-2.5 text-xs font-medium text-[#111113] transition-colors hover:bg-zinc-100 active:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+              >
+                <Download
+                  className="h-4 w-4 text-[#B91C1C] dark:text-[#DC2626]"
+                  aria-hidden="true"
+                />
+                <span>Instalar</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleTheme}
