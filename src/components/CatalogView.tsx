@@ -470,7 +470,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Buscar modelo, marca, talla, color, SKU o código..."
             aria-label="Buscar en el catálogo"
-            className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pr-10 pl-10 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
+            className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pr-10 pl-10 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
           />
           {searchQuery && (
             <button
@@ -530,7 +530,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
               id="catalog-vendor-filter"
               value={selectedVendor}
               onChange={(event) => setSelectedVendor(event.target.value)}
-              className="h-10 flex-1 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:focus:border-[#DC2626]"
+              className="h-10 flex-1 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:focus:border-[#DC2626]"
             >
               <option value="">Todas las marcas ({vendors.length})</option>
               {vendors.map((vendor) => (

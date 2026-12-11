@@ -66,18 +66,34 @@ function resolveHeaders(rows: readonly ShopifyExportRow[]): string[] {
   return headers
 }
 
+function isEmptyCsvValue(value: unknown): boolean {
+  if (value === null || value === undefined) {
+    return true
+  }
+  return typeof value === 'string' && value.trim() === ''
+}
+
 export function buildShopifyCsvContent(rows: readonly ShopifyExportRow[]): string {
   const headers = resolveHeaders(rows)
   const lines: string[] = [headers.map((header) => escapeCsvCell(header)).join(',')]
 
   for (const row of rows) {
+    const hasEmptyOption2Value = isEmptyCsvValue(row['Option2 Value'])
     const line = headers
-      .map((header) => escapeCsvCell(row[header]))
+      .map((header) => {
+        if (
+          hasEmptyOption2Value &&
+          (header === 'Option2 Name' || header === 'Option2 Value')
+        ) {
+          return ''
+        }
+        return escapeCsvCell(row[header])
+      })
       .join(',')
     lines.push(line)
   }
 
-  return `\uFEFF${lines.join('\r\n')}`
+  return lines.join('\r\n')
 }
 
 export function exportShopifyCsv(

@@ -67,15 +67,33 @@ function normalizeSearchText(value: string): string {
     .trim()
 }
 
-function buildProductSlug(vendor: string, title: string): string {
-  const slug = `${vendor} ${title}`
+function slugifySegment(value: string): string {
+  return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
 
-  return slug || 'producto'
+function buildProductSlug(vendor: string, title: string): string {
+  const vendorSlug = slugifySegment(vendor)
+  const titleSlug = slugifySegment(title)
+
+  if (!vendorSlug && !titleSlug) {
+    return 'producto'
+  }
+  if (!vendorSlug) {
+    return titleSlug
+  }
+  if (!titleSlug) {
+    return vendorSlug
+  }
+  if (titleSlug === vendorSlug || titleSlug.startsWith(`${vendorSlug}-`)) {
+    return titleSlug
+  }
+
+  return `${vendorSlug}-${titleSlug}`
 }
 
 function parseNonNegativeInt(raw: string): number | null {
@@ -1339,7 +1357,7 @@ export function AddInventoryView({
                 disabled={submitting}
                 value={initialStockInput}
                 onChange={(event) => setInitialStockInput(event.target.value)}
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-center text-base font-semibold text-[#111113] focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-center text-base font-semibold text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
               <button
                 type="button"

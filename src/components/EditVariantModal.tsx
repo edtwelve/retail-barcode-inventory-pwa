@@ -249,7 +249,7 @@ export function EditVariantModal({
                   setErrorMessage(null)
                 }}
                 placeholder="Ej: 40, US 9, M"
-                className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-sm font-medium text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
+                className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-sm font-medium text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
               />
             </div>
 
@@ -270,7 +270,7 @@ export function EditVariantModal({
                   setErrorMessage(null)
                 }}
                 placeholder="Ej: Blanco / Rojo"
-                className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-sm font-medium text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
+                className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-sm font-medium text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
               />
             </div>
           </div>
@@ -293,7 +293,7 @@ export function EditVariantModal({
                 setErrorMessage(null)
               }}
               placeholder="Ej: NK-AF1-40-WHT"
-              className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 font-mono text-sm text-[#111113] placeholder:font-sans placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
+              className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 font-mono text-sm text-[#111113] placeholder:font-sans placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
             />
           </div>
 
@@ -321,7 +321,7 @@ export function EditVariantModal({
                     setErrorMessage(null)
                   }}
                   placeholder="320000"
-                  className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pl-7 pr-3 text-sm font-semibold text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
+                  className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pl-7 pr-3 text-sm font-semibold text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
                 />
               </div>
             </div>
@@ -348,7 +348,7 @@ export function EditVariantModal({
                     setErrorMessage(null)
                   }}
                   placeholder="Opcional"
-                  className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pl-7 pr-3 text-sm font-semibold text-[#111113] placeholder:font-normal placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
+                  className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pl-7 pr-3 text-sm font-semibold text-[#111113] placeholder:font-normal placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
                 />
               </div>
             </div>

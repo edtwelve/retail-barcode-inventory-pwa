@@ -742,7 +742,7 @@ export function SaleConfirmModal({
                         setUnitPriceInput(event.target.value)
                         setErrorMessage(null)
                       }}
-                      className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pl-7 pr-3 text-sm font-semibold text-[#111113] focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:focus:border-[#DC2626]"
+                      className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pl-7 pr-3 text-sm font-semibold text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24]"
                     />
                   </div>
 
@@ -844,7 +844,7 @@ export function SaleConfirmModal({
                             setAmountPaidInput(event.target.value)
                             setErrorMessage(null)
                           }}
-                          className="h-11 w-full rounded-xl border border-amber-300 bg-amber-50/40 pl-7 pr-3 text-sm font-semibold text-[#111113] focus:border-amber-500 focus:bg-white focus:outline-none dark:border-amber-800 dark:bg-amber-950/20 dark:text-[#F4F4F5] dark:focus:border-amber-500"
+                          className="h-11 w-full rounded-xl border border-amber-300 bg-amber-50/40 pl-7 pr-3 text-sm font-semibold text-[#111113] placeholder:text-zinc-400 focus:border-amber-500 focus:bg-white focus:outline-none dark:border-amber-800 dark:bg-amber-950/20 dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-amber-500 dark:focus:bg-[#1E1E24]"
                         />
                       </div>
                     </div>
@@ -922,7 +922,7 @@ export function SaleConfirmModal({
                   className={`w-full resize-none rounded-xl border px-3 py-2.5 text-sm text-[#111113] placeholder:text-zinc-400 focus:outline-none dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 ${
                     noteRequired && !note.trim()
                       ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500 dark:border-amber-700 dark:bg-amber-950/20'
-                      : 'border-[#E4E4E7] bg-[#F5F5F6] focus:border-[#B91C1C] focus:bg-white dark:border-[#27272A] dark:bg-[#0B0B0D] dark:focus:border-[#DC2626]'
+                      : 'border-[#E4E4E7] bg-[#F5F5F6] focus:border-[#B91C1C] focus:bg-white dark:border-[#27272A] dark:bg-[#0B0B0D] dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24]'
                   }`}
                 />
               </div>

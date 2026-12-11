@@ -384,7 +384,7 @@ export function StockAdjustModal({
                   setQtyInput(event.target.value)
                   setErrorMessage(null)
                 }}
-                className="h-11 w-16 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] text-center text-sm font-bold text-[#111113] focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:focus:border-[#DC2626]"
+                className="h-11 w-16 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] text-center text-sm font-bold text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24]"
               />
               <button
                 type="button"
@@ -485,7 +485,7 @@ export function StockAdjustModal({
                 setErrorMessage(null)
               }}
               placeholder={selectedOption.placeholder}
-              className="w-full resize-none rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 py-2.5 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
+              className="w-full resize-none rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 py-2.5 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24]"
             />
           </div>
 
