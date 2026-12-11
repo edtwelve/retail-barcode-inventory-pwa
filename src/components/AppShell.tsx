@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   History,
+  Loader2,
   LogOut,
   Moon,
   Package,
@@ -14,7 +15,34 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import type { UserProfile } from '../types/database'
-import { AddInventoryView } from './AddInventoryView'
+
+const SellView = lazy(() =>
+  import('./SellView').then((module) => ({ default: module.SellView }))
+)
+
+const AddInventoryView = lazy(() =>
+  import('./AddInventoryView').then((module) => ({
+    default: module.AddInventoryView,
+  }))
+)
+
+function ViewLoaderFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col items-center justify-center gap-2.5 rounded-2xl bg-white py-12 text-center shadow-sm ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]"
+    >
+      <Loader2
+        className="h-6 w-6 animate-spin text-[#B91C1C] dark:text-[#DC2626]"
+        aria-hidden="true"
+      />
+      <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+        Cargando vista...
+      </p>
+    </div>
+  )
+}
 
 type TabId = 'vender' | 'catalogo' | 'agregar' | 'historial' | 'mis-ventas'
 
@@ -140,8 +168,14 @@ export function AppShell({ profile }: AppShellProps) {
       </header>
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-6 pb-24 print:max-w-none print:p-0">
-        {isAdmin && currentTab.id === 'agregar' ? (
-          <AddInventoryView />
+        {currentTab.id === 'vender' ? (
+          <Suspense fallback={<ViewLoaderFallback />}>
+            <SellView />
+          </Suspense>
+        ) : isAdmin && currentTab.id === 'agregar' ? (
+          <Suspense fallback={<ViewLoaderFallback />}>
+            <AddInventoryView />
+          </Suspense>
         ) : (
           <section
             aria-label={currentTab.label}
