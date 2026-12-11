@@ -1,122 +1,80 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { AlertCircle, Loader2, LogOut, RefreshCw } from 'lucide-react'
+import { AppShell } from './components/AppShell'
+import { LoginForm } from './components/LoginForm'
+import { AuthProvider, useAuth } from './context/AuthContext'
 
-function App() {
-  const [count, setCount] = useState(0)
+function AppContent() {
+  const { session, profile, loading, profileError, signOut, retryProfile } =
+    useAuth()
+  const storeName = import.meta.env.VITE_STORE_NAME || 'Inventario'
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+  if (loading) {
+    return (
+      <div className="min-h-dvh bg-slate-50 px-4 flex flex-col items-center justify-center text-center">
+        <Loader2
+          className="h-9 w-9 animate-spin text-slate-900"
+          aria-hidden="true"
+        />
+        <p className="mt-4 text-base font-semibold text-slate-900">
+          {storeName}
+        </p>
+        <p className="mt-1 text-sm text-slate-500">Verificando sesión...</p>
+      </div>
+    )
+  }
+
+  if (!session) {
+    return <LoginForm />
+  }
+
+  if (!profile) {
+    return (
+      <div className="min-h-dvh bg-slate-50 px-4 py-8 flex flex-col items-center justify-center">
+        <div
+          role="alert"
+          className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200/80"
         >
-          Count is {count}
-        </button>
-      </section>
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+            <AlertCircle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-lg font-semibold text-slate-900">
+            Error al cargar el perfil
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            {profileError ||
+              'No se pudo obtener la información de tu perfil en este momento.'}
+          </p>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+          <div className="mt-6 flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={retryProfile}
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-800 active:bg-slate-950"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Reintentar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 active:bg-slate-100"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      </div>
+    )
+  }
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+  return <AppShell profile={profile} />
 }
 
-export default App
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  )
+}
