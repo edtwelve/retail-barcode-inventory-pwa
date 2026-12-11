@@ -7,7 +7,9 @@
 
 ## 2. Reglas de Seguridad e Integridad (No negociables)
 - Prohibido ejecutar `.update()` directo sobre `variants.stock_qty` desde el frontend.
-- Toda venta debe ejecutarse exclusivamente vía RPC `register_sale_by_barcode(p_barcode, p_qty, p_note)`.
+- Toda venta debe ejecutarse exclusivamente vía RPC `register_sale(p_variant_id, p_barcode, p_qty, p_sale_price_cop, p_payment_method, p_amount_paid_cop, p_note)`.
+- Al confirmar una venta, mostrar selector de método de pago (`efectivo`, `nequi`, `daviplata`, `transferencia`, `tarjeta`, `mixto`), opción de precio con descuento y toggle de pago completo vs. abono parcial (exigiendo nota breve cuando haya descuento o saldo pendiente).
+- Si una variante (ej. zapatillas) se crea sin código de barras, enviar `barcode: null` para que PostgreSQL genere el código interno `INT-...` y ofrecer vista imprimible de etiquetas QR para el rol `admin`.
 - Todo ajuste, entrada, reserva o devolución debe ejecutarse vía RPC `admin_adjust_stock(...)`.
 - Los costos de compra viven aislados en `variant_costs` y solo se consultan o muestran cuando `role === 'admin'`.
 - Ninguna clave real ni el nombre real de la tienda debe quedar quemado en el código fuente; usar variables de entorno (`VITE_*`) para mantener el proyecto marca blanca.
