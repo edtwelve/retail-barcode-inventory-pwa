@@ -1,5 +1,16 @@
 const MAX_WIDTH_PX = 800
 const WEBP_QUALITY = 0.75
+const IMAGE_EXTENSION_REGEX = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i
+
+export function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) {
+    return true
+  }
+  if (file.type === '') {
+    return IMAGE_EXTENSION_REGEX.test(file.name)
+  }
+  return false
+}
 
 function loadImageElement(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -25,7 +36,7 @@ function loadImageElement(file: File): Promise<HTMLImageElement> {
  * using the native browser HTML Canvas API.
  */
 export async function compressImageToWebP(file: File): Promise<Blob> {
-  if (!file.type.startsWith('image/')) {
+  if (!isImageFile(file)) {
     throw new Error('El archivo seleccionado no es una imagen válida.')
   }
 

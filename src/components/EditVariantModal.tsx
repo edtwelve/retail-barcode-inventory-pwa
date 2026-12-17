@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertCircle, Loader2, Package, Save, X } from 'lucide-react'
+import { compressAndUploadProductImage } from '../lib/productImages'
 import { supabase } from '../lib/supabase'
 import type { VariantWithProduct } from '../types/database'
+import { ProductPhotoField } from './ProductPhotoField'
 
 const copFormatter = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -38,11 +40,30 @@ export function EditVariantModal({
   const [costInput, setCostInput] = useState(
     initialCostCop !== null ? String(initialCostCop) : ''
   )
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
+  const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false)
+  const latestPreviewUrlRef = useRef<string | null>(null)
+
   const [submitting, setSubmitting] = useState(false)
+  const [submitStep, setSubmitStep] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   useEffect(() => {
+    latestPreviewUrlRef.current = photoPreviewUrl
+  }, [photoPreviewUrl])
+
+  useEffect(() => {
+    return () => {
+      if (latestPreviewUrlRef.current) {
+        URL.revokeObjectURL(latestPreviewUrlRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
       if (event.key === 'Escape' && !submitting) {
         onClose()
       }
@@ -53,6 +74,27 @@ export function EditVariantModal({
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [onClose, submitting])
+
+  const handlePhotoSelect = (file: File) => {
+    if (photoPreviewUrl) {
+      URL.revokeObjectURL(photoPreviewUrl)
+    }
+    setErrorMessage(null)
+    setPhotoFile(file)
+    setPhotoPreviewUrl(URL.createObjectURL(file))
+    setRemoveExistingPhoto(false)
+  }
+
+  const handleClearSelectedPhoto = () => {
+    if (photoPreviewUrl) {
+      URL.revokeObjectURL(photoPreviewUrl)
+    }
+    setPhotoFile(null)
+    setPhotoPreviewUrl(null)
+  }
+
+  const displayedImageUrl =
+    photoPreviewUrl ?? (removeExistingPhoto ? null : variant.image_url)
 
   const parsedPrice = parseNonNegativeInt(priceInput)
   const parsedCost =
@@ -92,8 +134,23 @@ export function EditVariantModal({
     }
 
     setSubmitting(true)
+    setSubmitStep('Guardando cambios...')
 
     try {
+      const photoChanged = photoFile !== null || removeExistingPhoto
+      let nextImageUrl: string | null = variant.image_url
+
+      if (photoFile) {
+        nextImageUrl = await compressAndUploadProductImage(
+          variant.product_id,
+          photoFile,
+          setSubmitStep
+        )
+      } else if (removeExistingPhoto) {
+        nextImageUrl = null
+      }
+
+      setSubmitStep('Guardando cambios...')
       const { error: variantError } = await supabase
         .from('variants')
         .update({
@@ -101,6 +158,7 @@ export function EditVariantModal({
           option1_value: trimmedSize,
           option2_value: trimmedColor || null,
           sku: trimmedSku || null,
+          ...(photoChanged ? { image_url: nextImageUrl } : {}),
         })
         .eq('id', variant.id)
 
@@ -139,12 +197,15 @@ export function EditVariantModal({
 
       onSaved()
       onClose()
-    } catch {
+    } catch (error) {
       setErrorMessage(
-        'Error de conexión al guardar los cambios. Intenta nuevamente.'
+        error instanceof Error
+          ? error.message
+          : 'Error de conexión al guardar los cambios. Intenta nuevamente.'
       )
     } finally {
       setSubmitting(false)
+      setSubmitStep(null)
     }
   }
 
@@ -166,7 +227,7 @@ export function EditVariantModal({
               Editar variante
             </h2>
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              Precio, talla, color, SKU y costo de compra
+              Foto, precio, talla, color, SKU y costo de compra
             </p>
           </div>
           <button
@@ -189,9 +250,9 @@ export function EditVariantModal({
           {/* Product summary */}
           <div className="flex gap-3 rounded-2xl bg-[#F5F5F6] p-3 ring-1 ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]">
             <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]">
-              {variant.image_url ? (
+              {displayedImageUrl ? (
                 <img
-                  src={variant.image_url}
+                  src={displayedImageUrl}
                   alt={variant.product.title}
                   className="h-full w-full object-cover"
                 />
@@ -229,6 +290,27 @@ export function EditVariantModal({
               <span>{errorMessage}</span>
             </div>
           )}
+
+          {/* Photo */}
+          <ProductPhotoField
+            label="Foto del artículo"
+            selectedFile={photoFile}
+            previewUrl={photoPreviewUrl}
+            existingImageUrl={variant.image_url}
+            existingRemoved={removeExistingPhoto}
+            disabled={submitting}
+            onSelectFile={handlePhotoSelect}
+            onClearSelected={handleClearSelectedPhoto}
+            onRemoveExisting={() => {
+              setErrorMessage(null)
+              setRemoveExistingPhoto(true)
+            }}
+            onRestoreExisting={() => {
+              setErrorMessage(null)
+              setRemoveExistingPhoto(false)
+            }}
+            onValidationError={(message) => setErrorMessage(message)}
+          />
 
           {/* Size & Color */}
           <div className="grid grid-cols-2 gap-3">
@@ -388,7 +470,7 @@ export function EditVariantModal({
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Guardando...</span>
+                  <span>{submitStep || 'Guardando...'}</span>
                 </>
               ) : (
                 <>

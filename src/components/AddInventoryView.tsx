@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
   type FormEvent,
 } from 'react'
 import {
@@ -20,13 +19,14 @@ import {
   QrCode,
   RefreshCw,
   Search,
-  Trash2,
   X,
 } from 'lucide-react'
 import { compressImageToWebP } from '../lib/imageCompression'
+import { uploadCompressedProductImage } from '../lib/productImages'
 import { supabase } from '../lib/supabase'
 import type { Product, Variant, VariantWithProduct } from '../types/database'
 import { BarcodeScanner } from './BarcodeScanner'
+import { ProductPhotoField } from './ProductPhotoField'
 import { QrLabelSheet } from './QrLabelSheet'
 
 type FormMode = 'new-product' | 'existing-product'
@@ -110,13 +110,6 @@ function generateShortSuffix(): string {
     return crypto.randomUUID().slice(0, 4)
   }
   return Math.random().toString(36).slice(2, 6)
-}
-
-function generateUploadId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
 async function createProductWithUniqueHandle(
@@ -219,7 +212,6 @@ export function AddInventoryView({
   // Photo state
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const latestPreviewUrlRef = useRef<string | null>(null)
 
   // Submission & status state
@@ -432,15 +424,7 @@ export function AddInventoryView({
     [products, selectedProductId]
   )
 
-  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null
-    if (!file) return
-
-    if (!file.type.startsWith('image/')) {
-      setErrorMessage('Selecciona un archivo de imagen válido.')
-      return
-    }
-
+  const handlePhotoSelect = (file: File) => {
     if (photoPreviewUrl) {
       URL.revokeObjectURL(photoPreviewUrl)
     }
@@ -456,9 +440,6 @@ export function AddInventoryView({
     }
     setPhotoFile(null)
     setPhotoPreviewUrl(null)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
   }
 
   const resetVariantFields = () => {
@@ -625,24 +606,10 @@ export function AddInventoryView({
       let imageUrl: string | null = null
       if (compressedBlob) {
         setSubmitStep('Subiendo foto...')
-        const storagePath = `${targetProduct.id}/${generateUploadId()}.webp`
-        const { error: uploadError } = await supabase.storage
-          .from('product-images')
-          .upload(storagePath, compressedBlob, {
-            contentType: 'image/webp',
-            upsert: false,
-          })
-
-        if (uploadError) {
-          throw new Error(
-            `No se pudo subir la imagen al almacenamiento: ${uploadError.message}`
-          )
-        }
-
-        const { data: publicUrlData } = supabase.storage
-          .from('product-images')
-          .getPublicUrl(storagePath)
-        imageUrl = publicUrlData.publicUrl
+        imageUrl = await uploadCompressedProductImage(
+          targetProduct.id,
+          compressedBlob
+        )
       }
 
       setSubmitStep('Registrando variante...')
@@ -1375,73 +1342,15 @@ export function AddInventoryView({
             </p>
           </div>
 
-          <div className="space-y-2">
-            <span className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Foto del artículo (opcional)
-            </span>
-
-            <input
-              ref={fileInputRef}
-              id="variant-photo"
-              type="file"
-              accept="image/*"
-              disabled={submitting}
-              onChange={handlePhotoChange}
-              className="sr-only"
-            />
-
-            {photoPreviewUrl ? (
-              <div className="flex items-center gap-3 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] p-2.5 dark:border-[#27272A] dark:bg-[#0B0B0D]">
-                <img
-                  src={photoPreviewUrl}
-                  alt="Vista previa de la foto"
-                  className="h-20 w-20 shrink-0 rounded-lg object-cover ring-1 ring-[#E4E4E7] dark:ring-[#27272A]"
-                />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <p className="truncate text-xs font-medium text-[#111113] dark:text-[#F4F4F5]">
-                    {photoFile?.name || 'Foto seleccionada'}
-                  </p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Se comprimirá automáticamente a WebP (máx. 800px).
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor="variant-photo"
-                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[#E4E4E7] bg-white px-2.5 text-xs font-semibold text-[#111113] hover:bg-zinc-50 dark:border-[#27272A] dark:bg-[#161619] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
-                    >
-                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Cambiar</span>
-                    </label>
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={clearPhoto}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900/70 dark:bg-[#161619] dark:text-rose-400 dark:hover:bg-rose-950/50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Quitar</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <label
-                htmlFor="variant-photo"
-                className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#E4E4E7] bg-[#F5F5F6]/80 px-4 py-4 text-center transition-colors hover:bg-zinc-200/60 active:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:hover:bg-zinc-900"
-              >
-                <Camera
-                  className="h-6 w-6 text-zinc-500 dark:text-zinc-400"
-                  aria-hidden="true"
-                />
-                <span className="text-sm font-semibold text-[#111113] dark:text-[#F4F4F5]">
-                  Tomar foto o elegir de galería
-                </span>
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Compresión automática a WebP antes de subir
-                </span>
-              </label>
-            )}
-          </div>
+          <ProductPhotoField
+            label="Foto del artículo (opcional)"
+            selectedFile={photoFile}
+            previewUrl={photoPreviewUrl}
+            disabled={submitting}
+            onSelectFile={handlePhotoSelect}
+            onClearSelected={clearPhoto}
+            onValidationError={(message) => setErrorMessage(message)}
+          />
         </section>
 
         <button
