@@ -70,17 +70,19 @@ function formatVariantSpecs(variant: VariantWithProduct): string {
 
 export interface StockAdjustModalProps {
   variant: VariantWithProduct
+  defaultMovementType?: AdjustableMovementType
   onClose: () => void
   onAdjusted: (newStock: number) => void
 }
 
 export function StockAdjustModal({
   variant,
+  defaultMovementType = 'entrada',
   onClose,
   onAdjusted,
 }: StockAdjustModalProps) {
   const [movementType, setMovementType] =
-    useState<AdjustableMovementType>('entrada')
+    useState<AdjustableMovementType>(defaultMovementType)
   const [adjustDirection, setAdjustDirection] =
     useState<AdjustDirection>('add')
   const [qtyInput, setQtyInput] = useState('1')

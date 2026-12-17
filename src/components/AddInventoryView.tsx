@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Loader2,
   Minus,
+  Package,
   PackagePlus,
   Plus,
   QrCode,
@@ -28,6 +29,7 @@ import type { Product, Variant, VariantWithProduct } from '../types/database'
 import { BarcodeScanner } from './BarcodeScanner'
 import { ProductPhotoField } from './ProductPhotoField'
 import { QrLabelSheet } from './QrLabelSheet'
+import { StockAdjustModal } from './StockAdjustModal'
 
 type FormMode = 'new-product' | 'existing-product'
 
@@ -166,6 +168,14 @@ interface DuplicateLookupState {
   variant: VariantWithProduct | null
 }
 
+interface StockUpdateNotice {
+  productLabel: string
+  specs: string
+  barcode: string
+  previousStock: number
+  newStock: number
+}
+
 const VARIANT_PUBLIC_SELECT =
   'id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
 
@@ -208,6 +218,10 @@ export function AddInventoryView({
   const [barcodeCheckAttempt, setBarcodeCheckAttempt] = useState(0)
   const [duplicateLookupState, setDuplicateLookupState] =
     useState<DuplicateLookupState | null>(null)
+  const [stockAdjustVariant, setStockAdjustVariant] =
+    useState<VariantWithProduct | null>(null)
+  const [stockUpdateNotice, setStockUpdateNotice] =
+    useState<StockUpdateNotice | null>(null)
 
   // Photo state
   const [photoFile, setPhotoFile] = useState<File | null>(null)
@@ -229,6 +243,7 @@ export function AddInventoryView({
     if (normalizedPrefilledBarcode) {
       setBarcodeInput(normalizedPrefilledBarcode)
       setSavedResult(null)
+      setStockUpdateNotice(null)
       setErrorMessage(null)
       setBarcodeToCheck(normalizedPrefilledBarcode)
       setBarcodeCheckAttempt((prev) => prev + 1)
@@ -388,9 +403,42 @@ export function AddInventoryView({
 
     setBarcodeInput(trimmed)
     setErrorMessage(null)
+    setStockUpdateNotice(null)
     setBarcodeToCheck(trimmed)
     setBarcodeCheckAttempt((prev) => prev + 1)
   }, [])
+
+  const handleStockAdjusted = (
+    variant: VariantWithProduct,
+    newStock: number
+  ) => {
+    const specParts: string[] = []
+    if (variant.option1_value?.trim()) {
+      specParts.push(`Talla ${variant.option1_value.trim()}`)
+    }
+    if (variant.option2_value?.trim()) {
+      specParts.push(variant.option2_value.trim())
+    }
+
+    const productLabel = `${
+      variant.product.vendor ? `${variant.product.vendor} · ` : ''
+    }${variant.product.title}`
+
+    setStockAdjustVariant(null)
+    setBarcodeInput('')
+    setBarcodeToCheck('')
+    setDuplicateLookupState(null)
+    setErrorMessage(null)
+    setSavedResult(null)
+    onClearPrefilledBarcode?.()
+    setStockUpdateNotice({
+      productLabel,
+      specs: specParts.join(' · '),
+      barcode: variant.barcode,
+      previousStock: variant.stock_qty,
+      newStock,
+    })
+  }
 
   const products = useMemo(
     () => productsState?.items ?? [],
@@ -521,6 +569,7 @@ export function AddInventoryView({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setErrorMessage(null)
+    setStockUpdateNotice(null)
 
     const trimmedVendor = vendor.trim()
     const trimmedTitle = title.trim()
@@ -1149,38 +1198,100 @@ export function AddInventoryView({
                 <span>Verificando si el código ya existe en inventario...</span>
               </p>
             )}
+            {stockUpdateNotice && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-start justify-between gap-2.5 rounded-xl bg-emerald-50 p-3.5 text-emerald-950 ring-1 ring-emerald-200 dark:bg-emerald-950/45 dark:text-emerald-100 dark:ring-emerald-900/70"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs font-bold text-emerald-950 dark:text-emerald-100">
+                      Stock actualizado: {stockUpdateNotice.previousStock} {'->'}{' '}
+                      {stockUpdateNotice.newStock}
+                    </p>
+                    <p className="truncate text-xs text-emerald-900 dark:text-emerald-200">
+                      {stockUpdateNotice.productLabel}
+                      {stockUpdateNotice.specs
+                        ? ` — ${stockUpdateNotice.specs}`
+                        : ''}
+                    </p>
+                    <p className="font-mono text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+                      {stockUpdateNotice.barcode} · Listo para escanear otra
+                      prenda
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStockUpdateNotice(null)}
+                  aria-label="Cerrar confirmación de stock"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-emerald-700 transition-colors hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {duplicateVariant && (
               <div
                 role="alert"
-                className="rounded-xl bg-amber-50 p-3.5 text-amber-950 ring-1 ring-amber-300 space-y-1.5 dark:bg-amber-950/45 dark:text-amber-100 dark:ring-amber-800/80"
+                className="rounded-xl bg-amber-50 p-3.5 text-amber-950 ring-1 ring-amber-300 space-y-3 dark:bg-amber-950/45 dark:text-amber-100 dark:ring-amber-800/80"
               >
-                <div className="flex items-start gap-2.5">
+                <div className="flex items-center gap-2">
                   <AlertTriangle
-                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+                    className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
                     aria-hidden="true"
                   />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-xs font-bold text-amber-950 dark:text-amber-100">
-                      Este código ya está registrado en inventario
+                  <p className="text-xs font-bold text-amber-950 dark:text-amber-100">
+                    Este código ya está registrado en inventario
+                  </p>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-amber-200 dark:bg-[#161619] dark:ring-amber-800/80">
+                    {duplicateVariant.image_url ? (
+                      <img
+                        src={duplicateVariant.image_url}
+                        alt={duplicateVariant.product.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-amber-700/60 dark:text-amber-400/60">
+                        <Package className="h-6 w-6" aria-hidden="true" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    {duplicateVariant.product.vendor && (
+                      <p className="truncate text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                        {duplicateVariant.product.vendor}
+                      </p>
+                    )}
+                    <p className="line-clamp-2 text-xs font-bold leading-snug text-amber-950 dark:text-amber-100">
+                      {duplicateVariant.product.title}
                     </p>
-                    <p className="text-xs text-amber-900 dark:text-amber-200">
-                      <strong className="font-semibold">
-                        {duplicateVariant.product.vendor
-                          ? `${duplicateVariant.product.vendor} · `
+                    {(duplicateVariant.option1_value ||
+                      duplicateVariant.option2_value) && (
+                      <p className="truncate text-xs text-amber-900 dark:text-amber-200">
+                        {duplicateVariant.option1_value
+                          ? `Talla ${duplicateVariant.option1_value}`
                           : ''}
-                        {duplicateVariant.product.title}
-                      </strong>
-                      {duplicateVariant.option1_value
-                        ? ` — Talla ${duplicateVariant.option1_value}`
-                        : ''}
-                      {duplicateVariant.option2_value
-                        ? ` · ${duplicateVariant.option2_value}`
-                        : ''}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-900/90 dark:text-amber-200/90">
+                        {duplicateVariant.option1_value &&
+                        duplicateVariant.option2_value
+                          ? ' · '
+                          : ''}
+                        {duplicateVariant.option2_value ?? ''}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5 text-[11px] text-amber-900/90 dark:text-amber-200/90">
                       <span>
                         Stock actual:{' '}
-                        <strong className="font-semibold">
+                        <strong className="font-bold text-amber-950 dark:text-amber-100">
                           {duplicateVariant.stock_qty}
                         </strong>
                       </span>
@@ -1190,6 +1301,16 @@ export function AddInventoryView({
                     </div>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setStockAdjustVariant(duplicateVariant)}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#DC2626] dark:hover:bg-[#EF4444]"
+                >
+                  <PackagePlus className="h-4 w-4" aria-hidden="true" />
+                  <span>+ Sumar stock</span>
+                </button>
               </div>
             )}
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -1375,6 +1496,17 @@ export function AddInventoryView({
           )}
         </button>
       </form>
+
+      {stockAdjustVariant && (
+        <StockAdjustModal
+          variant={stockAdjustVariant}
+          defaultMovementType="entrada"
+          onClose={() => setStockAdjustVariant(null)}
+          onAdjusted={(newStock) => {
+            handleStockAdjusted(stockAdjustVariant, newStock)
+          }}
+        />
+      )}
 
       {scannerModalOpen && (
         <div
