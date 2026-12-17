@@ -121,10 +121,10 @@ const MOVEMENT_TYPE_META: Record<
 }
 
 const HISTORY_STAFF_SELECT =
-  '*, variant:variants(id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor))'
+  '*, variant:variants(id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor))'
 
 const HISTORY_ADMIN_SELECT =
-  '*, variant:variants(id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)), profile:profiles(full_name)'
+  '*, variant:variants(id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)), profile:profiles(full_name)'
 
 const copFormatter = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -238,6 +238,8 @@ function normalizeVariant(
     product_id: row.product_id,
     barcode: row.barcode,
     is_internal_barcode: row.is_internal_barcode,
+    is_archived: Boolean(row.is_archived),
+    archived_at: row.archived_at ?? null,
     sku: row.sku,
     option1_value: row.option1_value,
     option2_value: row.option2_value,

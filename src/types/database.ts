@@ -20,6 +20,8 @@ export interface Variant {
   product_id: string
   barcode: string
   is_internal_barcode: boolean
+  is_archived: boolean
+  archived_at?: string | null
   sku: string | null
   option1_value: string | null
   option2_value: string | null
@@ -28,6 +30,15 @@ export interface Variant {
   image_url: string | null
   created_at?: string
   updated_at?: string
+}
+
+export interface RemoveOrArchiveVariantResult {
+  action: 'deleted' | 'archived' | 'already_archived'
+  variant_id: string
+  product_deleted?: boolean
+  stock_cleared?: number
+  barcode_released?: string
+  image_url_to_delete: string | null
 }
 
 export interface VariantCost {

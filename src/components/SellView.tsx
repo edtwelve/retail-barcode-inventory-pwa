@@ -39,7 +39,7 @@ interface CatalogLoadState {
 }
 
 const VARIANT_PUBLIC_SELECT =
-  'id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
+  'id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
 
 const copFormatter = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -66,6 +66,8 @@ function normalizeVariantRow(
     product_id: row.product_id,
     barcode: row.barcode,
     is_internal_barcode: row.is_internal_barcode,
+    is_archived: Boolean(row.is_archived),
+    archived_at: row.archived_at ?? null,
     sku: row.sku,
     option1_value: row.option1_value,
     option2_value: row.option2_value,
@@ -126,6 +128,7 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
         const { data, error } = await supabase
           .from('variants')
           .select(VARIANT_PUBLIC_SELECT)
+          .eq('is_archived', false)
           .order('stock_qty', { ascending: false })
           .order('barcode', { ascending: true })
 
@@ -228,6 +231,7 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
         .from('variants')
         .select(VARIANT_PUBLIC_SELECT)
         .eq('barcode', trimmedCode)
+        .eq('is_archived', false)
         .maybeSingle()
 
       if (error) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle,
+  Archive,
   ArrowUpDown,
   CheckCircle2,
   Download,
@@ -9,6 +10,7 @@ import {
   Pencil,
   QrCode,
   RefreshCw,
+  RotateCcw,
   ScanBarcode,
   Search,
   ShoppingBag,
@@ -19,6 +21,7 @@ import { exportShopifyCsv } from '../lib/csvExport'
 import { supabase } from '../lib/supabase'
 import type {
   Product,
+  RemoveOrArchiveVariantResult,
   ShopifyExportRow,
   UserProfile,
   Variant,
@@ -30,7 +33,8 @@ import { QrLabelSheet } from './QrLabelSheet'
 import { SaleConfirmModal } from './SaleConfirmModal'
 import { StockAdjustModal } from './StockAdjustModal'
 
-type StockFilter = 'all' | 'in-stock' | 'out-of-stock'
+type StockFilter = 'all' | 'in-stock' | 'out-of-stock' | 'archived'
+type CatalogQueryMode = 'active' | 'archived'
 
 interface RawVariantWithProductRow extends Variant {
   product: Product | Product[] | null
@@ -38,24 +42,37 @@ interface RawVariantWithProductRow extends Variant {
 
 interface CatalogLoadState {
   attempt: number
+  mode: CatalogQueryMode
   items: VariantWithProduct[]
   costsByVariantId: Record<string, number>
   error: string | null
 }
 
-interface ExportFeedback {
+interface CatalogFeedback {
   kind: 'success' | 'empty' | 'error'
   message: string
 }
 
 const VARIANT_PUBLIC_SELECT =
-  'id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
+  'id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
 
 const copFormatter = new Intl.NumberFormat('es-CO', {
   style: 'currency',
   currency: 'COP',
   maximumFractionDigits: 0,
 })
+
+const archivedDateFormatter = new Intl.DateTimeFormat('es-CO', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+
+function formatArchivedDate(value: string | null | undefined): string | null {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return archivedDateFormatter.format(date)
+}
 
 function normalizeSearchText(value: string): string {
   return value
@@ -76,6 +93,8 @@ function normalizeVariantRow(
     product_id: row.product_id,
     barcode: row.barcode,
     is_internal_barcode: row.is_internal_barcode,
+    is_archived: Boolean(row.is_archived),
+    archived_at: row.archived_at ?? null,
     sku: row.sku,
     option1_value: row.option1_value,
     option2_value: row.option2_value,
@@ -142,9 +161,14 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
   const [qrVariant, setQrVariant] = useState<VariantWithProduct | null>(null)
 
   const [exportingCsv, setExportingCsv] = useState(false)
-  const [exportFeedback, setExportFeedback] = useState<ExportFeedback | null>(
+  const [restoringVariantId, setRestoringVariantId] = useState<string | null>(
     null
   )
+  const [catalogFeedback, setCatalogFeedback] =
+    useState<CatalogFeedback | null>(null)
+
+  const viewingArchived = isAdmin && stockFilter === 'archived'
+  const queryMode: CatalogQueryMode = viewingArchived ? 'archived' : 'active'
 
   const reloadCatalog = useCallback(() => {
     setLoadAttempt((prev) => prev + 1)
@@ -153,22 +177,35 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
   useEffect(() => {
     let active = true
 
-    async function fetchCatalog(attempt: number) {
+    async function fetchCatalog(attempt: number, mode: CatalogQueryMode) {
       try {
-        const { data, error } = await supabase
+        const baseQuery = supabase
           .from('variants')
           .select(VARIANT_PUBLIC_SELECT)
-          .order('stock_qty', { ascending: false })
-          .order('barcode', { ascending: true })
+          .eq('is_archived', mode === 'archived')
+
+        const { data, error } =
+          mode === 'archived'
+            ? await baseQuery.order('archived_at', {
+                ascending: false,
+                nullsFirst: false,
+              })
+            : await baseQuery
+                .order('stock_qty', { ascending: false })
+                .order('barcode', { ascending: true })
 
         if (!active) return
 
         if (error) {
           setLoadState((prev) => ({
             attempt,
-            items: prev?.items ?? [],
-            costsByVariantId: prev?.costsByVariantId ?? {},
-            error: 'No se pudo cargar el catálogo de inventario.',
+            mode,
+            items: prev?.mode === mode ? prev.items : [],
+            costsByVariantId: prev?.mode === mode ? prev.costsByVariantId : {},
+            error:
+              mode === 'archived'
+                ? 'No se pudieron cargar las variantes archivadas.'
+                : 'No se pudo cargar el catálogo de inventario.',
           }))
           return
         }
@@ -183,17 +220,19 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
           }
         }
 
-        normalized.sort((a, b) => {
-          if (a.stock_qty === 0 && b.stock_qty > 0) return 1
-          if (a.stock_qty > 0 && b.stock_qty === 0) return -1
-          const titleDiff = a.product.title.localeCompare(b.product.title, 'es')
-          if (titleDiff !== 0) return titleDiff
-          return (a.option1_value ?? '').localeCompare(
-            b.option1_value ?? '',
-            'es',
-            { numeric: true }
-          )
-        })
+        if (mode === 'active') {
+          normalized.sort((a, b) => {
+            if (a.stock_qty === 0 && b.stock_qty > 0) return 1
+            if (a.stock_qty > 0 && b.stock_qty === 0) return -1
+            const titleDiff = a.product.title.localeCompare(b.product.title, 'es')
+            if (titleDiff !== 0) return titleDiff
+            return (a.option1_value ?? '').localeCompare(
+              b.option1_value ?? '',
+              'es',
+              { numeric: true }
+            )
+          })
+        }
 
         let costsByVariantId: Record<string, number> = {}
         if (isAdmin) {
@@ -222,6 +261,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
 
         setLoadState({
           attempt,
+          mode,
           items: normalized,
           costsByVariantId,
           error: null,
@@ -230,29 +270,35 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
         if (!active) return
         setLoadState((prev) => ({
           attempt,
-          items: prev?.items ?? [],
-          costsByVariantId: prev?.costsByVariantId ?? {},
+          mode,
+          items: prev?.mode === mode ? prev.items : [],
+          costsByVariantId: prev?.mode === mode ? prev.costsByVariantId : {},
           error: 'Error de conexión al consultar el catálogo.',
         }))
       }
     }
 
-    void fetchCatalog(loadAttempt)
+    void fetchCatalog(loadAttempt, queryMode)
 
     return () => {
       active = false
     }
-  }, [isAdmin, loadAttempt])
+  }, [isAdmin, loadAttempt, queryMode])
 
-  const items = useMemo(() => loadState?.items ?? [], [loadState])
-  const costsByVariantId = useMemo(
-    () => (isAdmin ? (loadState?.costsByVariantId ?? {}) : {}),
-    [isAdmin, loadState]
+  const hasCurrentModeData = loadState !== null && loadState.mode === queryMode
+  const items = useMemo(
+    () => (hasCurrentModeData ? loadState.items : []),
+    [hasCurrentModeData, loadState]
   )
-  const isInitialLoading = loadState === null
-  const isRefreshing = loadState !== null && loadState.attempt !== loadAttempt
+  const costsByVariantId = useMemo(
+    () => (isAdmin && hasCurrentModeData ? loadState.costsByVariantId : {}),
+    [hasCurrentModeData, isAdmin, loadState]
+  )
+  const isInitialLoading = !hasCurrentModeData
+  const isRefreshing =
+    hasCurrentModeData && loadState.attempt !== loadAttempt
   const loadError =
-    loadState !== null && loadState.attempt === loadAttempt
+    hasCurrentModeData && loadState.attempt === loadAttempt
       ? loadState.error
       : null
 
@@ -324,7 +370,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
     if (!isAdmin || exportingCsv) return
 
     setExportingCsv(true)
-    setExportFeedback(null)
+    setCatalogFeedback(null)
 
     try {
       const { data, error } = await supabase
@@ -332,7 +378,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
         .select('*')
 
       if (error) {
-        setExportFeedback({
+        setCatalogFeedback({
           kind: 'error',
           message:
             error.message ||
@@ -343,7 +389,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
 
       const rows = (data ?? []) as ShopifyExportRow[]
       if (rows.length === 0) {
-        setExportFeedback({
+        setCatalogFeedback({
           kind: 'empty',
           message: 'No hay variantes registradas para exportar a Shopify CSV.',
         })
@@ -351,19 +397,101 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
       }
 
       exportShopifyCsv(rows)
-      setExportFeedback({
+      setCatalogFeedback({
         kind: 'success',
         message: `CSV de Shopify descargado (${rows.length} ${
           rows.length === 1 ? 'fila' : 'filas'
         }).`,
       })
     } catch {
-      setExportFeedback({
+      setCatalogFeedback({
         kind: 'error',
         message: 'Error de conexión al exportar el archivo CSV de Shopify.',
       })
     } finally {
       setExportingCsv(false)
+    }
+  }
+
+  const handleVariantRemoved = (
+    variant: VariantWithProduct,
+    result: RemoveOrArchiveVariantResult
+  ) => {
+    const specs = formatVariantSpecs(variant)
+    const label = `${variant.product.vendor ? `${variant.product.vendor} · ` : ''}${
+      variant.product.title
+    }${specs ? ` (${specs})` : ''}`
+
+    if (result.action === 'deleted') {
+      setCatalogFeedback({
+        kind: 'success',
+        message: result.product_deleted
+          ? `Variante eliminada permanentemente junto con su modelo: ${label}.`
+          : `Variante eliminada permanentemente del catálogo: ${label}.`,
+      })
+    } else if (result.action === 'already_archived') {
+      setCatalogFeedback({
+        kind: 'empty',
+        message: `La variante ${label} ya se encontraba archivada.`,
+      })
+    } else {
+      const details: string[] = []
+      if (typeof result.stock_cleared === 'number' && result.stock_cleared > 0) {
+        details.push(
+          `stock ajustado a 0 (-${result.stock_cleared}) en Kardex`
+        )
+      }
+      if (result.barcode_released) {
+        details.push(`código ${result.barcode_released} liberado`)
+      }
+      setCatalogFeedback({
+        kind: 'success',
+        message: `Variante archivada: ${label}${
+          details.length > 0 ? ` (${details.join(' · ')})` : ''
+        }.`,
+      })
+    }
+
+    reloadCatalog()
+  }
+
+  const handleRestoreVariant = async (variant: VariantWithProduct) => {
+    if (!isAdmin || restoringVariantId !== null) return
+
+    setRestoringVariantId(variant.id)
+    setCatalogFeedback(null)
+
+    try {
+      const { error } = await supabase.rpc('admin_restore_variant', {
+        p_variant_id: variant.id,
+      })
+
+      if (error) {
+        setCatalogFeedback({
+          kind: 'error',
+          message:
+            error.message || 'No se pudo reactivar la variante archivada.',
+        })
+        return
+      }
+
+      const specs = formatVariantSpecs(variant)
+      const label = `${
+        variant.product.vendor ? `${variant.product.vendor} · ` : ''
+      }${variant.product.title}${specs ? ` (${specs})` : ''}`
+
+      setCatalogFeedback({
+        kind: 'success',
+        message: `Variante reactivada: ${label}. Ya aparece nuevamente en el catálogo activo.`,
+      })
+      reloadCatalog()
+    } catch {
+      setCatalogFeedback({
+        kind: 'error',
+        message: 'Error de conexión al reactivar la variante.',
+      })
+    } finally {
+      setRestoringVariantId(null)
     }
   }
 
@@ -422,34 +550,34 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
           </button>
         </div>
 
-        {exportFeedback && (
+        {catalogFeedback && (
           <div
-            role={exportFeedback.kind === 'error' ? 'alert' : 'status'}
+            role={catalogFeedback.kind === 'error' ? 'alert' : 'status'}
             className={`flex items-start justify-between gap-2 rounded-xl px-3 py-2.5 text-xs ring-1 ${
-              exportFeedback.kind === 'success'
+              catalogFeedback.kind === 'success'
                 ? 'bg-emerald-50 text-emerald-900 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900/70'
-                : exportFeedback.kind === 'empty'
+                : catalogFeedback.kind === 'empty'
                   ? 'bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900/70'
                   : 'bg-rose-50 text-rose-800 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-200 dark:ring-rose-900/70'
             }`}
           >
-            <span className="flex items-center gap-2">
-              {exportFeedback.kind === 'success' ? (
+            <span className="flex items-start gap-2">
+              {catalogFeedback.kind === 'success' ? (
                 <CheckCircle2
-                  className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
                   aria-hidden="true"
                 />
               ) : (
                 <AlertCircle
-                  className="h-4 w-4 shrink-0"
+                  className="mt-0.5 h-4 w-4 shrink-0"
                   aria-hidden="true"
                 />
               )}
-              <span>{exportFeedback.message}</span>
+              <span>{catalogFeedback.message}</span>
             </span>
             <button
               type="button"
-              onClick={() => setExportFeedback(null)}
+              onClick={() => setCatalogFeedback(null)}
               aria-label="Cerrar aviso"
               className="shrink-0 opacity-70 hover:opacity-100"
             >
@@ -492,9 +620,38 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
         >
           {(
             [
-              { id: 'all', label: `Todos (${stockCounts.all})` },
-              { id: 'in-stock', label: `Con stock (${stockCounts.inStock})` },
-              { id: 'out-of-stock', label: `Agotados (${stockCounts.outOfStock})` },
+              {
+                id: 'all' as const,
+                label:
+                  !viewingArchived && !isInitialLoading
+                    ? `Todos (${stockCounts.all})`
+                    : 'Todos',
+              },
+              {
+                id: 'in-stock' as const,
+                label:
+                  !viewingArchived && !isInitialLoading
+                    ? `Con stock (${stockCounts.inStock})`
+                    : 'Con stock',
+              },
+              {
+                id: 'out-of-stock' as const,
+                label:
+                  !viewingArchived && !isInitialLoading
+                    ? `Agotados (${stockCounts.outOfStock})`
+                    : 'Agotados',
+              },
+              ...(isAdmin
+                ? [
+                    {
+                      id: 'archived' as const,
+                      label:
+                        viewingArchived && !isInitialLoading
+                          ? `Archivados (${items.length})`
+                          : 'Archivados',
+                    },
+                  ]
+                : []),
             ] as const
           ).map((pill) => {
             const active = stockFilter === pill.id
@@ -503,14 +660,20 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                 key={pill.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setStockFilter(pill.id)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                onClick={() => {
+                  setStockFilter(pill.id)
+                  setSelectedVendor('')
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? 'bg-[#B91C1C] text-white dark:bg-[#DC2626]'
                     : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
                 }`}
               >
-                {pill.label}
+                {pill.id === 'archived' && (
+                  <Archive className="h-3 w-3" aria-hidden="true" />
+                )}
+                <span>{pill.label}</span>
               </button>
             )
           })}
@@ -610,22 +773,32 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
             aria-hidden="true"
           />
           <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-            Cargando catálogo...
+            {viewingArchived
+              ? 'Cargando variantes archivadas...'
+              : 'Cargando catálogo...'}
           </p>
         </div>
       ) : filteredItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl bg-white px-6 py-10 text-center shadow-sm ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F5F5F6] text-zinc-500 dark:bg-[#0B0B0D] dark:text-zinc-400">
-            <Package className="h-6 w-6" aria-hidden="true" />
+            {viewingArchived ? (
+              <Archive className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <Package className="h-6 w-6" aria-hidden="true" />
+            )}
           </div>
           <p className="mt-3 text-sm font-semibold text-[#111113] dark:text-[#F4F4F5]">
             {items.length === 0
-              ? 'El catálogo está vacío'
+              ? viewingArchived
+                ? 'No hay variantes archivadas'
+                : 'El catálogo está vacío'
               : 'Sin coincidencias para los filtros actuales'}
           </p>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
             {items.length === 0
-              ? 'Cuando se registren productos aparecerán listos para consultar y vender.'
+              ? viewingArchived
+                ? 'Las tallas con historial en Kardex que retires del catálogo aparecerán aquí.'
+                : 'Cuando se registren productos aparecerán listos para consultar y vender.'
               : 'Prueba con otro término de búsqueda o cambia los filtros.'}
           </p>
         </div>
@@ -640,11 +813,20 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
             const hasCost = typeof variantCost === 'number'
             const marginCop = hasCost ? variant.price_cop - variantCost : null
             const outOfStock = variant.stock_qty === 0
+            const isArchivedItem = viewingArchived || variant.is_archived
+            const archivedDateLabel = isArchivedItem
+              ? formatArchivedDate(variant.archived_at)
+              : null
+            const isRestoringThis = restoringVariantId === variant.id
 
             return (
               <article
                 key={variant.id}
-                className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A]"
+                className={`rounded-2xl p-3.5 shadow-sm ring-1 space-y-3 ${
+                  isArchivedItem
+                    ? 'bg-zinc-50/90 opacity-85 ring-zinc-300/80 dark:bg-[#161619]/75 dark:ring-[#27272A]'
+                    : 'bg-white ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]'
+                }`}
               >
                 <div className="flex gap-3">
                   {/* Thumbnail */}
@@ -654,7 +836,9 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                         src={variant.image_url}
                         alt={variant.product.title}
                         loading="lazy"
-                        className="h-full w-full object-cover"
+                        className={`h-full w-full object-cover ${
+                          isArchivedItem ? 'grayscale-[40%] opacity-80' : ''
+                        }`}
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-zinc-400 dark:text-zinc-500">
@@ -668,7 +852,13 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         {variant.product.vendor && (
-                          <p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#B91C1C] dark:text-red-400">
+                          <p
+                            className={`truncate text-[10px] font-bold uppercase tracking-wider ${
+                              isArchivedItem
+                                ? 'text-zinc-500 dark:text-zinc-400'
+                                : 'text-[#B91C1C] dark:text-red-400'
+                            }`}
+                          >
                             {variant.product.vendor}
                           </p>
                         )}
@@ -677,11 +867,18 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                         </h3>
                       </div>
 
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${stockBadge.className}`}
-                      >
-                        {stockBadge.label}
-                      </span>
+                      {isArchivedItem ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-200 px-2.5 py-0.5 text-[11px] font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          <Archive className="h-3 w-3" aria-hidden="true" />
+                          <span>Archivado</span>
+                        </span>
+                      ) : (
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${stockBadge.className}`}
+                        >
+                          {stockBadge.label}
+                        </span>
+                      )}
                     </div>
 
                     {specs && (
@@ -699,6 +896,12 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                         {variant.sku ? ` · ${variant.sku}` : ''}
                       </p>
                     </div>
+
+                    {archivedDateLabel && (
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Archivado el {archivedDateLabel}
+                      </p>
+                    )}
 
                     {isAdmin && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-[#F5F5F6] px-2.5 py-1.5 text-[11px] dark:bg-[#0B0B0D]">
@@ -725,49 +928,83 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                 </div>
 
                 {/* Card actions */}
-                <div className="flex flex-wrap items-center gap-2 border-t border-[#E4E4E7] pt-3 dark:border-[#27272A]">
-                  <button
-                    type="button"
-                    disabled={outOfStock}
-                    onClick={() => setSaleVariant(variant)}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 active:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
-                  >
-                    <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{outOfStock ? 'Sin stock' : 'Vender'}</span>
-                  </button>
-
-                  {isAdmin && (
-                    <>
+                {isArchivedItem ? (
+                  isAdmin && (
+                    <div className="border-t border-[#E4E4E7] pt-3 dark:border-[#27272A]">
                       <button
                         type="button"
-                        onClick={() => setStockVariant(variant)}
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] transition-colors hover:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+                        disabled={restoringVariantId !== null}
+                        onClick={() => void handleRestoreVariant(variant)}
+                        className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-white px-3 text-xs font-bold text-[#111113] shadow-xs transition-colors hover:bg-zinc-100 active:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
                       >
-                        <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Stock</span>
+                        {isRestoringThis ? (
+                          <>
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                            <span>Reactivando...</span>
+                          </>
+                        ) : (
+                          <>
+                            <RotateCcw
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>Reactivar</span>
+                          </>
+                        )}
                       </button>
+                    </div>
+                  )
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-[#E4E4E7] pt-3 dark:border-[#27272A]">
+                    <button
+                      type="button"
+                      disabled={outOfStock}
+                      onClick={() => setSaleVariant(variant)}
+                      className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 active:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+                    >
+                      <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{outOfStock ? 'Sin stock' : 'Vender'}</span>
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setEditVariant(variant)}
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] transition-colors hover:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Editar</span>
-                      </button>
+                    {isAdmin && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setStockVariant(variant)}
+                          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] transition-colors hover:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+                        >
+                          <ArrowUpDown
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          <span>Stock</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setQrVariant(variant)}
-                        aria-label={`Ver etiqueta QR de ${variant.product.title}`}
-                        className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] transition-colors hover:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
-                      >
-                        <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>QR</span>
-                      </button>
-                    </>
-                  )}
-                </div>
+                        <button
+                          type="button"
+                          onClick={() => setEditVariant(variant)}
+                          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] transition-colors hover:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Editar</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setQrVariant(variant)}
+                          aria-label={`Ver etiqueta QR de ${variant.product.title}`}
+                          className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] transition-colors hover:bg-zinc-200 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+                        >
+                          <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>QR</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
               </article>
             )
           })}
@@ -806,6 +1043,9 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
           onClose={() => setEditVariant(null)}
           onSaved={() => {
             reloadCatalog()
+          }}
+          onRemoved={(result) => {
+            handleVariantRemoved(editVariant, result)
           }}
         />
       )}

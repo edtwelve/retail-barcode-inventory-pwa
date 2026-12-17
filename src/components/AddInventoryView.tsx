@@ -177,7 +177,7 @@ interface StockUpdateNotice {
 }
 
 const VARIANT_PUBLIC_SELECT =
-  'id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
+  'id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
 
 export function AddInventoryView({
   prefilledBarcode = null,
@@ -322,6 +322,7 @@ export function AddInventoryView({
           .from('variants')
           .select(VARIANT_PUBLIC_SELECT)
           .eq('barcode', code)
+          .eq('is_archived', false)
           .maybeSingle()
 
         if (!active) return
@@ -345,6 +346,8 @@ export function AddInventoryView({
                 product_id: row.product_id,
                 barcode: row.barcode,
                 is_internal_barcode: row.is_internal_barcode,
+                is_archived: Boolean(row.is_archived),
+                archived_at: row.archived_at ?? null,
                 sku: row.sku,
                 option1_value: row.option1_value,
                 option2_value: row.option2_value,
@@ -516,10 +519,9 @@ export function AddInventoryView({
     try {
       const { data, error } = await supabase
         .from('variants')
-        .select(
-          'id, product_id, barcode, is_internal_barcode, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
-        )
+        .select(VARIANT_PUBLIC_SELECT)
         .eq('is_internal_barcode', true)
+        .eq('is_archived', false)
         .order('barcode', { ascending: true })
 
       if (error) {
@@ -543,6 +545,8 @@ export function AddInventoryView({
           product_id: row.product_id,
           barcode: row.barcode,
           is_internal_barcode: row.is_internal_barcode,
+          is_archived: Boolean(row.is_archived),
+          archived_at: row.archived_at ?? null,
           sku: row.sku,
           option1_value: row.option1_value,
           option2_value: row.option2_value,
