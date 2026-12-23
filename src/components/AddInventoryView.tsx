@@ -12,6 +12,7 @@ import {
   Barcode,
   Camera,
   CheckCircle2,
+  Globe,
   Loader2,
   Minus,
   Package,
@@ -25,7 +26,12 @@ import {
 import { compressImageToWebP } from '../lib/imageCompression'
 import { uploadCompressedProductImage } from '../lib/productImages'
 import { supabase } from '../lib/supabase'
-import type { Product, Variant, VariantWithProduct } from '../types/database'
+import type {
+  Product,
+  ProductStatus,
+  Variant,
+  VariantWithProduct,
+} from '../types/database'
 import { BarcodeScanner } from './BarcodeScanner'
 import { ProductPhotoField } from './ProductPhotoField'
 import { QrLabelSheet } from './QrLabelSheet'
@@ -116,7 +122,8 @@ function generateShortSuffix(): string {
 
 async function createProductWithUniqueHandle(
   vendor: string,
-  title: string
+  title: string,
+  status: ProductStatus
 ): Promise<Product> {
   const baseHandle = buildProductSlug(vendor, title)
   const maxAttempts = 6
@@ -131,8 +138,9 @@ async function createProductWithUniqueHandle(
         handle,
         title,
         vendor,
+        status,
       })
-      .select('id, handle, title, vendor')
+      .select('id, handle, title, vendor, status')
       .single()
 
     if (!error && data) {
@@ -177,7 +185,7 @@ interface StockUpdateNotice {
 }
 
 const VARIANT_PUBLIC_SELECT =
-  'id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
+  'id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor, status)'
 
 export function AddInventoryView({
   prefilledBarcode = null,
@@ -189,6 +197,7 @@ export function AddInventoryView({
   // Product fields ("Nuevo modelo")
   const [vendor, setVendor] = useState('')
   const [title, setTitle] = useState('')
+  const [publishToWeb, setPublishToWeb] = useState(false)
 
   // Existing product picker ("Agregar talla/color")
   const [productsAttempt, setProductsAttempt] = useState(0)
@@ -257,7 +266,7 @@ export function AddInventoryView({
       try {
         const { data, error } = await supabase
           .from('products')
-          .select('id, handle, title, vendor')
+          .select('id, handle, title, vendor, status')
           .order('title', { ascending: true })
 
         if (!active) return
@@ -643,7 +652,8 @@ export function AddInventoryView({
         setSubmitStep('Creando modelo...')
         targetProduct = await createProductWithUniqueHandle(
           trimmedVendor,
-          trimmedTitle
+          trimmedTitle,
+          publishToWeb ? 'active' : 'draft'
         )
         setProductsState((prev) => ({
           attempt: prev?.attempt ?? productsAttempt,
@@ -747,6 +757,7 @@ export function AddInventoryView({
       if (mode === 'new-product') {
         setVendor('')
         setTitle('')
+        setPublishToWeb(false)
       }
     } catch (error) {
       const message =
@@ -1035,6 +1046,66 @@ export function AddInventoryView({
                 </span>
               </p>
             )}
+
+            <div className="space-y-2.5 border-t border-[#E4E4E7] pt-3.5 dark:border-[#27272A]">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-[#F5F5F6] px-3 py-2.5 dark:bg-[#0B0B0D]">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <Globe
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${
+                      publishToWeb
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-zinc-400 dark:text-zinc-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F5]">
+                      Publicar en tienda web
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {publishToWeb
+                        ? 'Visible en el catálogo web al guardar (active)'
+                        : 'Solo inventario interno por defecto (borrador)'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={publishToWeb}
+                  aria-label="Publicar en tienda web"
+                  disabled={submitting}
+                  onClick={() => setPublishToWeb((prev) => !prev)}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
+                    publishToWeb
+                      ? 'bg-emerald-600 dark:bg-emerald-500'
+                      : 'bg-zinc-300 dark:bg-zinc-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                      publishToWeb ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {publishToWeb && !photoFile && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900/70"
+                >
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Sin foto: considera subir una imagen antes de publicarlo
+                  </span>
+                </div>
+              )}
+            </div>
           </section>
         ) : (
           <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A]">

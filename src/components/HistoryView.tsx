@@ -5,10 +5,13 @@ import {
   Calendar,
   Clock,
   CreditCard,
+  Globe,
   Loader2,
   Package,
+  Percent,
   Receipt,
   RefreshCw,
+  Store,
   Tag,
   User,
   Wallet,
@@ -20,6 +23,7 @@ import type {
   PaymentMethod,
   PaymentStatus,
   Product,
+  SalesChannel,
   UserProfile,
   Variant,
   VariantWithProduct,
@@ -27,6 +31,13 @@ import type {
 
 type DateRangeFilter = 'today' | '7d' | 'month' | 'all'
 type AdminMovementFilter = 'all' | 'ventas' | 'entradas' | 'ajustes'
+type AdminChannelFilter = 'all' | SalesChannel
+
+interface WebCommissionSummary {
+  paidOrdersCount: number
+  grossSalesCop: number
+  commissionCop: number
+}
 
 interface RawVariantWithProductRow extends Variant {
   product: Product | Product[] | null
@@ -51,7 +62,15 @@ interface HistoryLoadState {
   attempt: number
   range: DateRangeFilter
   items: InventoryMovementWithDetails[]
+  webSummary: WebCommissionSummary
+  webSummaryError: string | null
   error: string | null
+}
+
+const EMPTY_WEB_SUMMARY: WebCommissionSummary = {
+  paidOrdersCount: 0,
+  grossSalesCop: 0,
+  commissionCop: 0,
 }
 
 const DATE_RANGE_OPTIONS: readonly { id: DateRangeFilter; label: string }[] = [
@@ -71,6 +90,15 @@ const ADMIN_TYPE_FILTERS: readonly {
   { id: 'ajustes', label: 'Ajustes' },
 ]
 
+const ADMIN_CHANNEL_FILTERS: readonly {
+  id: AdminChannelFilter
+  label: string
+}[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'tienda_fisica', label: 'Tienda física' },
+  { id: 'web', label: 'Web' },
+]
+
 const PAYMENT_METHODS_ORDER: readonly PaymentMethod[] = [
   'efectivo',
   'nequi',
@@ -78,6 +106,7 @@ const PAYMENT_METHODS_ORDER: readonly PaymentMethod[] = [
   'transferencia',
   'tarjeta',
   'mixto',
+  'wompi',
 ]
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -87,6 +116,7 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   transferencia: 'Transferencia',
   tarjeta: 'Tarjeta',
   mixto: 'Mixto',
+  wompi: 'Wompi',
 }
 
 const MOVEMENT_TYPE_META: Record<
@@ -210,7 +240,8 @@ function parsePaymentMethod(value: unknown): PaymentMethod | null {
     value === 'daviplata' ||
     value === 'transferencia' ||
     value === 'tarjeta' ||
-    value === 'mixto'
+    value === 'mixto' ||
+    value === 'wompi'
   ) {
     return value
   }
@@ -309,6 +340,19 @@ function normalizeMovementRow(
             : null
         : null
 
+  const paymentMethod = parsePaymentMethod(raw.payment_method)
+  const webOrderId = readOptionalString(raw, ['web_order_id'])
+  const salesChannel: SalesChannel =
+    raw.sales_channel === 'web' || raw.sales_channel === 'tienda_fisica'
+      ? raw.sales_channel
+      : webOrderId || paymentMethod === 'wompi'
+        ? 'web'
+        : 'tienda_fisica'
+
+  const resolvedProfile = resolvedFullName
+    ? { full_name: resolvedFullName }
+    : null
+
   return {
     id: String(raw.id),
     variant_id: String(raw.variant_id),
@@ -326,12 +370,15 @@ function normalizeMovementRow(
     total_cop: computedTotalCop,
     amount_paid_cop: amountPaidCop,
     balance_due_cop: balanceDueCop,
-    payment_method: parsePaymentMethod(raw.payment_method),
+    payment_method: paymentMethod,
     payment_status: parsePaymentStatus(raw.payment_status),
+    sales_channel: salesChannel,
+    web_order_id: webOrderId,
     note: typeof raw.note === 'string' && raw.note.trim() ? raw.note.trim() : null,
     created_at: String(raw.created_at),
     variant: normalizeVariant(raw.variant),
-    profile: resolvedFullName ? { full_name: resolvedFullName } : null,
+    profile: resolvedProfile,
+    profiles: resolvedProfile,
   }
 }
 
@@ -365,6 +412,8 @@ export function HistoryView({ profile }: HistoryViewProps) {
   const [onlyPendingBalances, setOnlyPendingBalances] = useState(false)
   const [adminTypeFilter, setAdminTypeFilter] =
     useState<AdminMovementFilter>('all')
+  const [adminChannelFilter, setAdminChannelFilter] =
+    useState<AdminChannelFilter>('all')
 
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [loadState, setLoadState] = useState<HistoryLoadState | null>(null)
@@ -393,8 +442,49 @@ export function HistoryView({ profile }: HistoryViewProps) {
           query = query.eq('movement_type', 'venta')
         }
 
-        const primaryResponse = await query
+        const webOrdersPromise = isAdmin
+          ? (() => {
+              let webQuery = supabase
+                .from('web_orders')
+                .select('id, subtotal_cop, commission_cop, paid_at')
+                .eq('payment_status', 'paid')
+              if (startIso) {
+                webQuery = webQuery.gte('paid_at', startIso)
+              }
+              return webQuery
+            })()
+          : Promise.resolve({ data: null, error: null })
+
+        const [primaryResponse, webOrdersResponse] = await Promise.all([
+          query,
+          webOrdersPromise,
+        ])
         if (!active) return
+
+        let webSummary: WebCommissionSummary = EMPTY_WEB_SUMMARY
+        let webSummaryError: string | null = null
+
+        if (isAdmin) {
+          if (webOrdersResponse.error) {
+            webSummaryError =
+              'No se pudo consultar el resumen de pedidos web para este rango.'
+          } else if (Array.isArray(webOrdersResponse.data)) {
+            let grossSalesCop = 0
+            let commissionCop = 0
+            for (const row of webOrdersResponse.data as Record<
+              string,
+              unknown
+            >[]) {
+              grossSalesCop += readOptionalNumber(row, ['subtotal_cop']) ?? 0
+              commissionCop += readOptionalNumber(row, ['commission_cop']) ?? 0
+            }
+            webSummary = {
+              paidOrdersCount: webOrdersResponse.data.length,
+              grossSalesCop,
+              commissionCop,
+            }
+          }
+        }
 
         let rawRows: RawMovementRow[] = []
         let fallbackProfilesById: Record<string, string> | undefined
@@ -410,6 +500,8 @@ export function HistoryView({ profile }: HistoryViewProps) {
               attempt,
               range,
               items: prev?.items ?? [],
+              webSummary,
+              webSummaryError,
               error: 'No se pudo cargar el historial de movimientos.',
             }))
             return
@@ -432,6 +524,8 @@ export function HistoryView({ profile }: HistoryViewProps) {
               attempt,
               range,
               items: prev?.items ?? [],
+              webSummary,
+              webSummaryError,
               error: 'No se pudo cargar el historial de movimientos.',
             }))
             return
@@ -483,6 +577,7 @@ export function HistoryView({ profile }: HistoryViewProps) {
           .filter((movement) => {
             if (!isAdmin) {
               if (movement.movement_type !== 'venta') return false
+              if (movement.sales_channel === 'web') return false
               if (movement.user_id && movement.user_id !== profile.id) {
                 return false
               }
@@ -494,6 +589,8 @@ export function HistoryView({ profile }: HistoryViewProps) {
           attempt,
           range,
           items: normalized,
+          webSummary,
+          webSummaryError,
           error: null,
         })
       } catch {
@@ -502,6 +599,8 @@ export function HistoryView({ profile }: HistoryViewProps) {
           attempt,
           range,
           items: prev?.items ?? [],
+          webSummary: prev?.webSummary ?? EMPTY_WEB_SUMMARY,
+          webSummaryError: prev?.webSummaryError ?? null,
           error: 'Error de conexión al consultar el historial.',
         }))
       }
@@ -515,6 +614,17 @@ export function HistoryView({ profile }: HistoryViewProps) {
   }, [dateRange, isAdmin, loadAttempt, profile.id])
 
   const movements = useMemo(() => loadState?.items ?? [], [loadState])
+  const webSummary = useMemo(
+    () => (isAdmin ? loadState?.webSummary ?? EMPTY_WEB_SUMMARY : EMPTY_WEB_SUMMARY),
+    [isAdmin, loadState]
+  )
+  const webSummaryError =
+    isAdmin &&
+    loadState !== null &&
+    loadState.attempt === loadAttempt &&
+    loadState.range === dateRange
+      ? loadState.webSummaryError
+      : null
   const isInitialLoading = loadState === null
   const isRefreshing =
     loadState !== null &&
@@ -526,7 +636,7 @@ export function HistoryView({ profile }: HistoryViewProps) {
       ? loadState.error
       : null
 
-  // Cash register summary computed strictly over 'venta' movements in the active date range
+  // Cash register summary computed strictly over 'venta' movements in the active date range (respecting admin channel filter)
   const cashSummary = useMemo(() => {
     let totalCollected = 0
     let totalPending = 0
@@ -541,10 +651,18 @@ export function HistoryView({ profile }: HistoryViewProps) {
       transferencia: { amount: 0, count: 0 },
       tarjeta: { amount: 0, count: 0 },
       mixto: { amount: 0, count: 0 },
+      wompi: { amount: 0, count: 0 },
     }
 
     for (const movement of movements) {
       if (movement.movement_type !== 'venta') continue
+      if (
+        isAdmin &&
+        adminChannelFilter !== 'all' &&
+        (movement.sales_channel ?? 'tienda_fisica') !== adminChannelFilter
+      ) {
+        continue
+      }
 
       salesCount += 1
       totalCollected += movement.amount_paid_cop
@@ -572,7 +690,7 @@ export function HistoryView({ profile }: HistoryViewProps) {
       pendingCount,
       byMethod,
     }
-  }, [movements])
+  }, [adminChannelFilter, isAdmin, movements])
 
   const filteredMovements = useMemo(() => {
     return movements.filter((movement) => {
@@ -581,6 +699,13 @@ export function HistoryView({ profile }: HistoryViewProps) {
           movement.payment_status !== 'parcial' &&
           movement.payment_status !== 'pendiente'
         ) {
+          return false
+        }
+      }
+
+      if (isAdmin && adminChannelFilter !== 'all') {
+        const channel = movement.sales_channel ?? 'tienda_fisica'
+        if (channel !== adminChannelFilter) {
           return false
         }
       }
@@ -607,7 +732,13 @@ export function HistoryView({ profile }: HistoryViewProps) {
 
       return true
     })
-  }, [adminTypeFilter, isAdmin, movements, onlyPendingBalances])
+  }, [
+    adminChannelFilter,
+    adminTypeFilter,
+    isAdmin,
+    movements,
+    onlyPendingBalances,
+  ])
 
   const activeRangeLabel =
     DATE_RANGE_OPTIONS.find((option) => option.id === dateRange)?.label ?? 'Hoy'
@@ -679,31 +810,67 @@ export function HistoryView({ profile }: HistoryViewProps) {
           })}
         </div>
 
-        {/* Admin movement type pills */}
+        {/* Admin movement type & channel pills */}
         {isAdmin && (
-          <div
-            role="group"
-            aria-label="Filtrar por tipo de movimiento"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {ADMIN_TYPE_FILTERS.map((filter) => {
-              const active = adminTypeFilter === filter.id
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setAdminTypeFilter(filter.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#111113]'
-                      : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  {filter.label}
-                </button>
-              )
-            })}
+          <div className="space-y-2">
+            <div
+              role="group"
+              aria-label="Filtrar por tipo de movimiento"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {ADMIN_TYPE_FILTERS.map((filter) => {
+                const active = adminTypeFilter === filter.id
+                return (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setAdminTypeFilter(filter.id)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#111113]'
+                        : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {filter.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Filtrar por canal de venta"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                Canal:
+              </span>
+              {ADMIN_CHANNEL_FILTERS.map((filter) => {
+                const active = adminChannelFilter === filter.id
+                return (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setAdminChannelFilter(filter.id)}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-[#B91C1C] text-white dark:bg-[#DC2626]'
+                        : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {filter.id === 'tienda_fisica' && (
+                      <Store className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    {filter.id === 'web' && (
+                      <Globe className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>{filter.label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         )}
 
@@ -863,6 +1030,60 @@ export function HistoryView({ profile }: HistoryViewProps) {
         </div>
       </div>
 
+      {/* Admin-only Web & 3% Commission Summary Card */}
+      {isAdmin && (
+        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Percent
+                className="h-4 w-4 text-[#B91C1C] dark:text-[#DC2626]"
+                aria-hidden="true"
+              />
+              <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
+                Resumen Web y Comisión (3%)
+              </h2>
+            </div>
+            <span className="rounded-full bg-[#F5F5F6] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-[#0B0B0D] dark:text-zinc-300">
+              {webSummary.paidOrdersCount}{' '}
+              {webSummary.paidOrdersCount === 1
+                ? 'pedido pagado'
+                : 'pedidos pagados'}
+            </span>
+          </div>
+
+          {webSummaryError ? (
+            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:ring-rose-900/70">
+              {webSummaryError}
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-xl bg-[#F5F5F6] p-3 ring-1 ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]">
+                <p className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                  Ventas brutas web
+                </p>
+                <p className="mt-1 truncate text-lg font-extrabold text-[#111113] dark:text-[#F4F4F5]">
+                  {copFormatter.format(webSummary.grossSalesCop)}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900/70">
+                <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                  Comisión web (3%)
+                </p>
+                <p className="mt-1 truncate text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
+                  {copFormatter.format(webSummary.commissionCop)}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            Liquidación sobre pedidos web pagados ({activeRangeLabel}) según
+            fecha de pago local.
+          </p>
+        </div>
+      )}
+
       {/* Chronological list */}
       {isInitialLoading ? (
         <div
@@ -942,6 +1163,12 @@ export function HistoryView({ profile }: HistoryViewProps) {
 
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <div className="flex items-center gap-1.5">
+                      {isAdmin && movement.sales_channel === 'web' && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300">
+                          <Globe className="h-2.5 w-2.5" aria-hidden="true" />
+                          <span>Web</span>
+                        </span>
+                      )}
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${typeMeta.badgeClassName}`}
                       >
@@ -1041,12 +1268,18 @@ export function HistoryView({ profile }: HistoryViewProps) {
                     </time>
                   </span>
 
-                  {isAdmin && movement.profile?.full_name && (
-                    <span className="inline-flex items-center gap-1 font-medium text-zinc-600 dark:text-zinc-300">
-                      <User className="h-3 w-3" aria-hidden="true" />
-                      <span>{movement.profile.full_name}</span>
-                    </span>
-                  )}
+                  {isAdmin &&
+                    (movement.profile?.full_name ? (
+                      <span className="inline-flex items-center gap-1 font-medium text-zinc-600 dark:text-zinc-300">
+                        <User className="h-3 w-3" aria-hidden="true" />
+                        <span>{movement.profile.full_name}</span>
+                      </span>
+                    ) : movement.sales_channel === 'web' ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-indigo-700 dark:text-indigo-300">
+                        <Globe className="h-3 w-3" aria-hidden="true" />
+                        <span>Tienda Web (Wompi)</span>
+                      </span>
+                    ) : null)}
                 </div>
               </article>
             )

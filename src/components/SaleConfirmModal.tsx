@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   Loader2,
   Minus,
   Package,
@@ -47,6 +48,7 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   transferencia: 'Transferencia',
   tarjeta: 'Tarjeta',
   mixto: 'Mixto',
+  wompi: 'Wompi',
 }
 
 const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
@@ -214,6 +216,7 @@ function normalizeSaleResult(
 
 export interface SaleConfirmModalProps {
   variant: VariantWithProduct
+  activeHoldQty?: number
   onClose: () => void
   onSaleCompleted: (result: RegisterSaleResult) => void
   onScanNext: () => void
@@ -221,6 +224,7 @@ export interface SaleConfirmModalProps {
 
 export function SaleConfirmModal({
   variant,
+  activeHoldQty = 0,
   onClose,
   onSaleCompleted,
   onScanNext,
@@ -623,9 +627,34 @@ export function SaleConfirmModal({
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
                       Stock: {variant.stock_qty}
                     </span>
+                    {activeHoldQty > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-950/70 dark:text-amber-200 dark:ring-amber-800/80">
+                        <Clock className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                        <span>En pago web ({activeHoldQty})</span>
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
+
+              {activeHoldQty > 0 && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 ring-1 ring-amber-300 dark:bg-amber-950/45 dark:text-amber-100 dark:ring-amber-800/80"
+                >
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong>En pago web ({activeHoldQty}):</strong>{' '}
+                    {activeHoldQty === 1
+                      ? 'hay 1 unidad en proceso de pago online.'
+                      : `hay ${activeHoldQty} unidades en proceso de pago online.`}{' '}
+                    Verifica antes de entregar el último par en tienda.
+                  </span>
+                </div>
+              )}
 
               {errorMessage && (
                 <div

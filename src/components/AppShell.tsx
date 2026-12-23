@@ -11,6 +11,7 @@ import {
   ScanBarcode,
   Store,
   Sun,
+  Truck,
   type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -29,6 +30,12 @@ const CatalogView = lazy(() =>
 const AddInventoryView = lazy(() =>
   import('./AddInventoryView').then((module) => ({
     default: module.AddInventoryView,
+  }))
+)
+
+const WebOrdersView = lazy(() =>
+  import('./WebOrdersView').then((module) => ({
+    default: module.WebOrdersView,
   }))
 )
 
@@ -54,7 +61,13 @@ function ViewLoaderFallback() {
   )
 }
 
-type TabId = 'vender' | 'catalogo' | 'agregar' | 'historial' | 'mis-ventas'
+type TabId =
+  | 'vender'
+  | 'catalogo'
+  | 'agregar'
+  | 'pedidos'
+  | 'historial'
+  | 'mis-ventas'
 
 interface NavTab {
   id: TabId
@@ -66,12 +79,14 @@ const ADMIN_TABS: readonly NavTab[] = [
   { id: 'vender', label: 'Vender', icon: ScanBarcode },
   { id: 'catalogo', label: 'Catálogo', icon: Package },
   { id: 'agregar', label: 'Agregar', icon: PlusCircle },
+  { id: 'pedidos', label: 'Pedidos', icon: Truck },
   { id: 'historial', label: 'Historial', icon: History },
 ]
 
 const STAFF_TABS: readonly NavTab[] = [
   { id: 'vender', label: 'Vender', icon: ScanBarcode },
   { id: 'catalogo', label: 'Catálogo', icon: Package },
+  { id: 'pedidos', label: 'Pedidos', icon: Truck },
   { id: 'mis-ventas', label: 'Mis Ventas', icon: Receipt },
 ]
 
@@ -230,6 +245,10 @@ export function AppShell({ profile }: AppShellProps) {
               onClearPrefilledBarcode={handleClearPrefilledBarcode}
             />
           </Suspense>
+        ) : currentTab.id === 'pedidos' ? (
+          <Suspense fallback={<ViewLoaderFallback />}>
+            <WebOrdersView profile={profile} />
+          </Suspense>
         ) : (
           <Suspense fallback={<ViewLoaderFallback />}>
             <HistoryView profile={profile} />
@@ -243,7 +262,7 @@ export function AppShell({ profile }: AppShellProps) {
       >
         <div
           className={`mx-auto grid max-w-lg ${
-            tabs.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
+            tabs.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
           }`}
         >
           {tabs.map((tab) => {
@@ -256,14 +275,16 @@ export function AppShell({ profile }: AppShellProps) {
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => setActiveTabId(tab.id)}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 text-xs font-medium transition-colors ${
+                className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium leading-tight transition-colors ${
                   isActive
                     ? 'text-[#B91C1C] dark:text-[#F4F4F5]'
                     : 'text-zinc-500 hover:text-zinc-800 active:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-200 dark:active:bg-zinc-800/60'
                 }`}
               >
                 <span
-                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                  className={`flex h-7 ${
+                    tabs.length === 5 ? 'w-10' : 'w-11'
+                  } items-center justify-center rounded-full transition-colors ${
                     isActive
                       ? 'bg-[#B91C1C] text-white dark:bg-[#DC2626]'
                       : 'bg-transparent'
@@ -271,7 +292,7 @@ export function AppShell({ profile }: AppShellProps) {
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="truncate">{tab.label}</span>
+                <span className="max-w-full truncate">{tab.label}</span>
               </button>
             )
           })}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle,
+  Clock,
   Loader2,
   Package,
   PackagePlus,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type {
+  ActiveVariantHold,
   Product,
   RegisterSaleResult,
   Variant,
@@ -39,7 +41,35 @@ interface CatalogLoadState {
 }
 
 const VARIANT_PUBLIC_SELECT =
-  'id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor)'
+  'id, product_id, barcode, is_internal_barcode, is_archived, archived_at, sku, option1_value, option2_value, price_cop, stock_qty, image_url, product:products(id, handle, title, vendor, status)'
+
+function parseActiveHolds(raw: unknown): Record<string, ActiveVariantHold> {
+  if (!Array.isArray(raw)) return {}
+  const map: Record<string, ActiveVariantHold> = {}
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue
+    const record = entry as Record<string, unknown>
+    const variantId =
+      typeof record.variant_id === 'string' ? record.variant_id : null
+    const rawQty = record.held_qty
+    const heldQty =
+      typeof rawQty === 'number'
+        ? rawQty
+        : typeof rawQty === 'string'
+          ? Number(rawQty)
+          : 0
+    if (!variantId || !Number.isFinite(heldQty) || heldQty <= 0) continue
+    map[variantId] = {
+      variant_id: variantId,
+      held_qty: heldQty,
+      latest_expires_at:
+        typeof record.latest_expires_at === 'string'
+          ? record.latest_expires_at
+          : null,
+    }
+  }
+  return map
+}
 
 const copFormatter = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -111,9 +141,45 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
     null
   )
 
+  // Active web holds
+  const [holdsByVariantId, setHoldsByVariantId] = useState<
+    Record<string, ActiveVariantHold>
+  >({})
+
   // Active sale modal
   const [selectedVariant, setSelectedVariant] =
     useState<VariantWithProduct | null>(null)
+
+  const refreshActiveHolds = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_active_variant_holds')
+      if (!error) {
+        setHoldsByVariantId(parseActiveHolds(data))
+      }
+    } catch {
+      // Non-blocking: ignore transient hold fetch errors
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    async function loadInitialHolds() {
+      try {
+        const { data, error } = await supabase.rpc('get_active_variant_holds')
+        if (!active || error) return
+        setHoldsByVariantId(parseActiveHolds(data))
+      } catch {
+        // Non-blocking: ignore transient hold fetch errors
+      }
+    }
+
+    void loadInitialHolds()
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Load variants for manual search (lazy-triggered when manual tab is opened or refreshed)
   useEffect(() => {
@@ -125,14 +191,23 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
 
     async function fetchCatalog(attempt: number) {
       try {
-        const { data, error } = await supabase
-          .from('variants')
-          .select(VARIANT_PUBLIC_SELECT)
-          .eq('is_archived', false)
-          .order('stock_qty', { ascending: false })
-          .order('barcode', { ascending: true })
+        const [variantsResult, holdsResult] = await Promise.all([
+          supabase
+            .from('variants')
+            .select(VARIANT_PUBLIC_SELECT)
+            .eq('is_archived', false)
+            .order('stock_qty', { ascending: false })
+            .order('barcode', { ascending: true }),
+          supabase.rpc('get_active_variant_holds'),
+        ])
 
         if (!active) return
+
+        if (!holdsResult.error) {
+          setHoldsByVariantId(parseActiveHolds(holdsResult.data))
+        }
+
+        const { data, error } = variantsResult
 
         if (error) {
           setCatalogState((prev) => ({
@@ -227,12 +302,21 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
     setScanFeedback(null)
 
     try {
-      const { data, error } = await supabase
-        .from('variants')
-        .select(VARIANT_PUBLIC_SELECT)
-        .eq('barcode', trimmedCode)
-        .eq('is_archived', false)
-        .maybeSingle()
+      const [variantResult, holdsResult] = await Promise.all([
+        supabase
+          .from('variants')
+          .select(VARIANT_PUBLIC_SELECT)
+          .eq('barcode', trimmedCode)
+          .eq('is_archived', false)
+          .maybeSingle(),
+        supabase.rpc('get_active_variant_holds'),
+      ])
+
+      if (!holdsResult.error) {
+        setHoldsByVariantId(parseActiveHolds(holdsResult.data))
+      }
+
+      const { data, error } = variantResult
 
       if (error) {
         setScanFeedback({
@@ -289,19 +373,23 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
     setActiveTab('manual')
   }, [])
 
-  const handleSaleCompleted = useCallback((result: RegisterSaleResult) => {
-    setCatalogState((prev) => {
-      if (!prev) return prev
-      return {
-        ...prev,
-        items: prev.items.map((item) =>
-          item.id === result.variant_id
-            ? { ...item, stock_qty: result.new_stock }
-            : item
-        ),
-      }
-    })
-  }, [])
+  const handleSaleCompleted = useCallback(
+    (result: RegisterSaleResult) => {
+      setCatalogState((prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          items: prev.items.map((item) =>
+            item.id === result.variant_id
+              ? { ...item, stock_qty: result.new_stock }
+              : item
+          ),
+        }
+      })
+      void refreshActiveHolds()
+    },
+    [refreshActiveHolds]
+  )
 
   const handleCloseModal = useCallback(() => {
     setSelectedVariant(null)
@@ -424,6 +512,16 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
                   <p className="mt-1 font-mono text-[11px] text-amber-800/90 dark:text-amber-300/90">
                     Código: {scanFeedback.variant.barcode}
                   </p>
+                  {(holdsByVariantId[scanFeedback.variant.id]?.held_qty ?? 0) >
+                    0 && (
+                    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-200/90 px-2.5 py-0.5 text-[11px] font-bold text-amber-950 dark:bg-amber-900/80 dark:text-amber-100">
+                      <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        En pago web (
+                        {holdsByVariantId[scanFeedback.variant.id].held_qty})
+                      </span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -645,6 +743,7 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
                 {filteredVariants.map((variant) => {
                   const specs = formatVariantSpecs(variant)
                   const outOfStock = variant.stock_qty <= 0
+                  const heldQty = holdsByVariantId[variant.id]?.held_qty ?? 0
 
                   return (
                     <li
@@ -689,7 +788,7 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
                       </div>
 
                       <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#E4E4E7] pt-2.5 dark:border-[#27272A]">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
                             {copFormatter.format(variant.price_cop)}
                           </span>
@@ -704,6 +803,15 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
                               ? 'Agotado'
                               : `Stock: ${variant.stock_qty}`}
                           </span>
+                          {heldQty > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-950/70 dark:text-amber-200 dark:ring-amber-800/80">
+                              <Clock
+                                className="h-2.5 w-2.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>En pago web ({heldQty})</span>
+                            </span>
+                          )}
                         </div>
 
                         <button
@@ -729,6 +837,7 @@ export function SellView({ onCreateWithBarcode }: SellViewProps) {
         <SaleConfirmModal
           key={selectedVariant.id}
           variant={selectedVariant}
+          activeHoldQty={holdsByVariantId[selectedVariant.id]?.held_qty ?? 0}
           onClose={handleCloseModal}
           onSaleCompleted={handleSaleCompleted}
           onScanNext={handleScanNext}

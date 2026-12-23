@@ -6,11 +6,14 @@ export interface UserProfile {
   role: UserRole
 }
 
+export type ProductStatus = 'draft' | 'active'
+
 export interface Product {
   id: string
   handle: string
   title: string
   vendor: string | null
+  status?: ProductStatus
   created_at?: string
   updated_at?: string
 }
@@ -58,6 +61,8 @@ export type MovementType =
   | 'ajuste'
   | 'devolucion'
 
+export type SalesChannel = 'tienda_fisica' | 'web'
+
 export type PaymentMethod =
   | 'efectivo'
   | 'nequi'
@@ -65,6 +70,7 @@ export type PaymentMethod =
   | 'transferencia'
   | 'tarjeta'
   | 'mixto'
+  | 'wompi'
 
 export type PaymentStatus = 'completo' | 'parcial' | 'pendiente'
 
@@ -102,10 +108,75 @@ export interface InventoryMovementWithDetails {
   balance_due_cop: number
   payment_method: PaymentMethod | null
   payment_status: PaymentStatus | null
+  sales_channel?: SalesChannel
+  web_order_id?: string | null
   note: string | null
   created_at: string
   variant: VariantWithProduct | null
-  profile: Pick<UserProfile, 'full_name'> | null
+  profile: { full_name: string } | null
+  profiles?: { full_name: string } | null
+}
+
+export interface ActiveVariantHold {
+  variant_id: string
+  held_qty: number
+  latest_expires_at: string | null
+}
+
+export type WebOrderPaymentStatus =
+  | 'pending'
+  | 'paid'
+  | 'paid_out_of_stock'
+  | 'declined'
+  | 'voided'
+  | 'error'
+  | 'expired'
+  | 'refunded'
+
+export type WebOrderFulfillmentStatus =
+  | 'pending'
+  | 'packed'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled'
+
+export type WebOrderDeliveryType = 'envio_al_cobro' | 'recoger_en_tienda'
+
+export interface DispatchOrderItem {
+  variant_id: string | null
+  product_title: string
+  product_vendor: string | null
+  option1_value: string | null
+  option2_value: string | null
+  barcode: string | null
+  sku: string | null
+  quantity: number
+  unit_price_cop: number | null
+  image_url?: string | null
+}
+
+export interface DispatchOrder {
+  id: string
+  reference: string
+  payment_status: WebOrderPaymentStatus | string
+  fulfillment_status: WebOrderFulfillmentStatus
+  delivery_type: WebOrderDeliveryType
+  customer_name: string
+  customer_phone: string
+  customer_email: string | null
+  customer_document: string | null
+  shipping_department: string | null
+  shipping_city: string | null
+  shipping_address: string | null
+  shipping_notes: string | null
+  shipping_carrier: string | null
+  tracking_number: string | null
+  subtotal_cop: number | null
+  commission_cop: number | null
+  total_cop: number | null
+  paid_at: string | null
+  created_at: string
+  items: DispatchOrderItem[]
 }
 
 export interface ShopifyExportRow {
