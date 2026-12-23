@@ -109,7 +109,11 @@ export function QrLabelSheet({
       : `${variants.length} etiquetas listas para imprimir`
 
   return (
-    <section aria-label={title} className="space-y-4 print:space-y-0">
+    <div className="md:mx-auto md:flex md:min-h-[calc(100dvh-8rem)] md:items-center md:justify-center md:p-4 print:block print:min-h-0 print:p-0">
+      <section
+        aria-label={title}
+        className="w-full space-y-4 md:max-h-[90vh] md:max-w-2xl md:overflow-y-auto md:rounded-3xl md:bg-white md:p-5 md:shadow-xl md:ring-1 md:ring-[#E4E4E7] dark:md:bg-[#161619] dark:md:ring-[#27272A] print:max-h-none print:max-w-none print:space-y-0 print:overflow-visible print:rounded-none print:bg-white print:p-0 print:shadow-none print:ring-0"
+      >
       <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A] print:hidden">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -243,6 +247,7 @@ export function QrLabelSheet({
           </div>
         </div>
       )}
-    </section>
+      </section>
+    </div>
   )
 }

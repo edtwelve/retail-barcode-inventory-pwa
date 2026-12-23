@@ -477,67 +477,85 @@ export function WebOrdersView({ profile }: WebOrdersViewProps) {
   return (
     <section aria-label="Pedidos web y despachos" className="space-y-4">
       {/* Header & Filter Card */}
-      <div className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A]">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B91C1C]/10 text-[#B91C1C] dark:bg-[#DC2626]/20 dark:text-[#EF4444]">
-              <Truck className="h-4 w-4" aria-hidden="true" />
+      <div className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 md:p-4 dark:bg-[#161619] dark:ring-[#27272A]">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center justify-between gap-2 md:justify-start">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B91C1C]/10 text-[#B91C1C] dark:bg-[#DC2626]/20 dark:text-[#EF4444]">
+                <Truck className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
+                  Pedidos Web
+                </h1>
+                <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Despachos y entregas en tienda
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
-                Pedidos Web
-              </h1>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Despachos y entregas en tienda
-              </p>
-            </div>
+
+            <button
+              type="button"
+              disabled={isInitialLoading || isRefreshing}
+              onClick={reloadOrders}
+              aria-label="Actualizar pedidos"
+              title="Actualizar pedidos"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 md:hidden dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
           </div>
 
-          <button
-            type="button"
-            disabled={isInitialLoading || isRefreshing}
-            onClick={reloadOrders}
-            aria-label="Actualizar pedidos"
-            title="Actualizar pedidos"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
-        </div>
+          <div className="flex items-center gap-2">
+            {/* Toggle: Pendientes vs Todos */}
+            <div
+              role="group"
+              aria-label="Filtrar pedidos"
+              className="grid flex-1 grid-cols-2 gap-1.5 rounded-xl bg-[#F5F5F6] p-1 md:flex md:flex-initial dark:bg-[#0B0B0D]"
+            >
+              <button
+                type="button"
+                aria-pressed={!showCompleted}
+                onClick={() => setShowCompleted(false)}
+                className={`h-9 rounded-lg px-2 text-xs font-semibold transition-all md:px-3.5 ${
+                  !showCompleted
+                    ? 'bg-[#B91C1C] text-white shadow-xs dark:bg-[#DC2626]'
+                    : 'text-zinc-600 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-[#F4F4F5]'
+                }`}
+              >
+                Pendientes
+              </button>
+              <button
+                type="button"
+                aria-pressed={showCompleted}
+                onClick={() => setShowCompleted(true)}
+                className={`h-9 rounded-lg px-2 text-xs font-semibold transition-all md:whitespace-nowrap md:px-3.5 ${
+                  showCompleted
+                    ? 'bg-[#B91C1C] text-white shadow-xs dark:bg-[#DC2626]'
+                    : 'text-zinc-600 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-[#F4F4F5]'
+                }`}
+              >
+                Todos (incl. despachados)
+              </button>
+            </div>
 
-        {/* Toggle: Pendientes vs Todos */}
-        <div
-          role="group"
-          aria-label="Filtrar pedidos"
-          className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#F5F5F6] p-1 dark:bg-[#0B0B0D]"
-        >
-          <button
-            type="button"
-            aria-pressed={!showCompleted}
-            onClick={() => setShowCompleted(false)}
-            className={`h-9 rounded-lg px-2 text-xs font-semibold transition-all ${
-              !showCompleted
-                ? 'bg-[#B91C1C] text-white shadow-xs dark:bg-[#DC2626]'
-                : 'text-zinc-600 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-[#F4F4F5]'
-            }`}
-          >
-            Pendientes
-          </button>
-          <button
-            type="button"
-            aria-pressed={showCompleted}
-            onClick={() => setShowCompleted(true)}
-            className={`h-9 rounded-lg px-2 text-xs font-semibold transition-all ${
-              showCompleted
-                ? 'bg-[#B91C1C] text-white shadow-xs dark:bg-[#DC2626]'
-                : 'text-zinc-600 hover:text-[#111113] dark:text-zinc-400 dark:hover:text-[#F4F4F5]'
-            }`}
-          >
-            Todos (incl. despachados)
-          </button>
+            <button
+              type="button"
+              disabled={isInitialLoading || isRefreshing}
+              onClick={reloadOrders}
+              aria-label="Actualizar pedidos"
+              title="Actualizar pedidos"
+              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 md:inline-flex dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </div>
 
         {feedback && (
@@ -677,6 +695,7 @@ export function WebOrdersView({ profile }: WebOrdersViewProps) {
             {orders.length === 1 ? 'pedido' : 'pedidos'}
           </p>
 
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {orders.map((order) => {
             const fulfillmentMeta = FULFILLMENT_META[order.fulfillment_status]
             const isOutOfStockPaid =
@@ -1235,6 +1254,7 @@ export function WebOrdersView({ profile }: WebOrdersViewProps) {
               </article>
             )
           })}
+          </div>
         </div>
       )}
     </section>

@@ -217,6 +217,7 @@ function normalizeSaleResult(
 export interface SaleConfirmModalProps {
   variant: VariantWithProduct
   activeHoldQty?: number
+  desktopInline?: boolean
   onClose: () => void
   onSaleCompleted: (result: RegisterSaleResult) => void
   onScanNext: () => void
@@ -225,6 +226,7 @@ export interface SaleConfirmModalProps {
 export function SaleConfirmModal({
   variant,
   activeHoldQty = 0,
+  desktopInline = false,
   onClose,
   onSaleCompleted,
   onScanNext,
@@ -418,11 +420,25 @@ export function SaleConfirmModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="sale-confirm-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
+      className={
+        desktopInline
+          ? 'fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs md:items-center md:p-4 lg:static lg:inset-auto lg:z-auto lg:block lg:bg-transparent lg:p-0 lg:backdrop-blur-none'
+          : 'fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs md:items-center md:p-4'
+      }
     >
-      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl ring-1 ring-[#E4E4E7] sm:rounded-3xl dark:bg-[#161619] dark:ring-[#27272A]">
+      <div
+        className={
+          desktopInline
+            ? 'flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl ring-1 ring-[#E4E4E7] md:max-h-[90vh] md:rounded-3xl lg:max-h-none lg:max-w-none lg:rounded-2xl lg:shadow-sm dark:bg-[#161619] dark:ring-[#27272A]'
+            : 'flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl ring-1 ring-[#E4E4E7] md:max-h-[90vh] md:rounded-3xl dark:bg-[#161619] dark:ring-[#27272A]'
+        }
+      >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#E4E4E7] px-4 py-3.5 dark:border-[#27272A]">
+        <div
+          className={`flex items-center justify-between gap-3 border-b border-[#E4E4E7] px-4 py-3.5 dark:border-[#27272A] ${
+            desktopInline ? 'lg:px-5' : ''
+          }`}
+        >
           <h2
             id="sale-confirm-title"
             className="text-base font-bold text-[#111113] dark:text-[#F4F4F5]"
@@ -441,7 +457,11 @@ export function SaleConfirmModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4">
+        <div
+          className={`flex-1 overflow-y-auto px-4 py-4 ${
+            desktopInline ? 'lg:overflow-visible lg:p-5' : ''
+          }`}
+        >
           {receipt ? (
             <div className="space-y-4">
               <div className="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900/70">

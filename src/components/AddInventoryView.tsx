@@ -782,7 +782,7 @@ export function AddInventoryView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-4xl space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold text-[#111113] dark:text-[#F4F4F5]">
@@ -994,48 +994,51 @@ export function AddInventoryView({
         )}
 
         {mode === 'new-product' ? (
-          <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-4 dark:bg-[#161619] dark:ring-[#27272A]">
+          <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-4 md:p-5 dark:bg-[#161619] dark:ring-[#27272A]">
             <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
               Datos del modelo
             </h2>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="product-vendor"
-                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-              >
-                Marca <span className="text-[#B91C1C] dark:text-[#EF4444]">*</span>
-              </label>
-              <input
-                id="product-vendor"
-                type="text"
-                required
-                disabled={submitting}
-                value={vendor}
-                onChange={(event) => setVendor(event.target.value)}
-                placeholder="Ej. Nike, Adidas, Zara"
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
-              />
-            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="product-vendor"
+                  className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                >
+                  Marca{' '}
+                  <span className="text-[#B91C1C] dark:text-[#EF4444]">*</span>
+                </label>
+                <input
+                  id="product-vendor"
+                  type="text"
+                  required
+                  disabled={submitting}
+                  value={vendor}
+                  onChange={(event) => setVendor(event.target.value)}
+                  placeholder="Ej. Nike, Adidas, Zara"
+                  className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                />
+              </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="product-title"
-                className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-              >
-                Nombre del modelo{' '}
-                <span className="text-[#B91C1C] dark:text-[#EF4444]">*</span>
-              </label>
-              <input
-                id="product-title"
-                type="text"
-                required
-                disabled={submitting}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Ej. Air Force 1 Low Blanco"
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
-              />
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="product-title"
+                  className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                >
+                  Nombre del modelo{' '}
+                  <span className="text-[#B91C1C] dark:text-[#EF4444]">*</span>
+                </label>
+                <input
+                  id="product-title"
+                  type="text"
+                  required
+                  disabled={submitting}
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="Ej. Air Force 1 Low Blanco"
+                  className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                />
+              </div>
             </div>
 
             {(vendor.trim() || title.trim()) && (
@@ -1138,7 +1141,7 @@ export function AddInventoryView({
                 onChange={(event) => setProductSearch(event.target.value)}
                 placeholder="Buscar por marca o nombre..."
                 aria-label="Buscar modelo existente"
-                className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-white pl-10 pr-3.5 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25"
+                className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-white pl-10 pr-3.5 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25"
               />
             </div>
 
@@ -1216,7 +1219,7 @@ export function AddInventoryView({
           </section>
         )}
 
-        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-4 dark:bg-[#161619] dark:ring-[#27272A]">
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-4 md:p-5 dark:bg-[#161619] dark:ring-[#27272A]">
           <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
             Datos de la variante
           </h2>
@@ -1250,7 +1253,7 @@ export function AddInventoryView({
                     }
                   }}
                   placeholder="Escanea o escribe el código (o déjalo vacío)"
-                  className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white pl-11 pr-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                  className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white pl-11 pr-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
                 />
               </div>
               <button
@@ -1394,7 +1397,7 @@ export function AddInventoryView({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 md:gap-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="variant-size"
@@ -1410,7 +1413,7 @@ export function AddInventoryView({
                 value={sizeInput}
                 onChange={(event) => setSizeInput(event.target.value)}
                 placeholder="Ej. 40, M, Única"
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
 
@@ -1428,33 +1431,12 @@ export function AddInventoryView({
                 value={colorInput}
                 onChange={(event) => setColorInput(event.target.value)}
                 placeholder="Ej. Negro, Blanco"
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="variant-sku"
-              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-            >
-              SKU interno / referencia (opcional)
-            </label>
-            <input
-              id="variant-sku"
-              type="text"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              disabled={submitting}
-              value={skuInput}
-              onChange={(event) => setSkuInput(event.target.value)}
-              placeholder="Ej. NK-AF1-40-BL"
-              className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 md:gap-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="variant-price"
@@ -1472,7 +1454,7 @@ export function AddInventoryView({
                 value={priceInput}
                 onChange={(event) => setPriceInput(event.target.value)}
                 placeholder="Ej. 185000"
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
 
@@ -1491,69 +1473,97 @@ export function AddInventoryView({
                 value={costInput}
                 onChange={(event) => setCostInput(event.target.value)}
                 placeholder="Opcional"
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="variant-initial-stock"
-              className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-            >
-              Unidades iniciales (Kardex)
-            </label>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => adjustInitialStock(-1)}
-                aria-label="Disminuir unidades iniciales"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-[#111113] transition-colors hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
-              >
-                <Minus className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <input
-                id="variant-initial-stock"
-                type="text"
-                inputMode="numeric"
-                disabled={submitting}
-                value={initialStockInput}
-                onChange={(event) => setInitialStockInput(event.target.value)}
-                className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-center text-base font-semibold text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
-              />
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => adjustInitialStock(1)}
-                aria-label="Aumentar unidades iniciales"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-[#111113] transition-colors hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Si ingresas más de 0, el stock se acreditará automáticamente como
-              entrada de inventario inicial en el Kardex.
-            </p>
-          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="variant-sku"
+                  className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                >
+                  SKU interno / referencia (opcional)
+                </label>
+                <input
+                  id="variant-sku"
+                  type="text"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  disabled={submitting}
+                  value={skuInput}
+                  onChange={(event) => setSkuInput(event.target.value)}
+                  placeholder="Ej. NK-AF1-40-BL"
+                  className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-base text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                />
+              </div>
 
-          <ProductPhotoField
-            label="Foto del artículo (opcional)"
-            selectedFile={photoFile}
-            previewUrl={photoPreviewUrl}
-            disabled={submitting}
-            onSelectFile={handlePhotoSelect}
-            onClearSelected={clearPhoto}
-            onValidationError={(message) => setErrorMessage(message)}
-          />
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="variant-initial-stock"
+                  className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+                >
+                  Unidades iniciales (Kardex)
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => adjustInitialStock(-1)}
+                    aria-label="Disminuir unidades iniciales"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-[#111113] transition-colors hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+                  >
+                    <Minus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <input
+                    id="variant-initial-stock"
+                    type="text"
+                    inputMode="numeric"
+                    disabled={submitting}
+                    value={initialStockInput}
+                    onChange={(event) => setInitialStockInput(event.target.value)}
+                    className="h-12 w-full rounded-xl border border-[#E4E4E7] bg-white px-3.5 text-center text-base font-semibold text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B91C1C]/20 disabled:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626] dark:focus:bg-[#1E1E24] dark:focus:ring-[#DC2626]/25 dark:disabled:bg-zinc-900"
+                  />
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => adjustInitialStock(1)}
+                    aria-label="Aumentar unidades iniciales"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-[#111113] transition-colors hover:bg-zinc-50 active:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Si ingresas más de 0, el stock se acreditará automáticamente
+                  como entrada de inventario inicial en el Kardex.
+                </p>
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <ProductPhotoField
+                label="Foto del artículo (opcional)"
+                selectedFile={photoFile}
+                previewUrl={photoPreviewUrl}
+                disabled={submitting}
+                onSelectFile={handlePhotoSelect}
+                onClearSelected={clearPhoto}
+                onValidationError={(message) => setErrorMessage(message)}
+              />
+            </div>
+          </div>
         </section>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] focus:outline-none focus:ring-2 focus:ring-[#B91C1C] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[#DC2626] dark:hover:bg-[#EF4444] dark:focus:ring-[#DC2626] dark:focus:ring-offset-[#0B0B0D]"
-        >
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] focus:outline-none focus:ring-2 focus:ring-[#B91C1C] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 md:w-auto md:min-w-[260px] md:px-8 dark:bg-[#DC2626] dark:hover:bg-[#EF4444] dark:focus:ring-[#DC2626] dark:focus:ring-offset-[#0B0B0D]"
+          >
           {submitting ? (
             <>
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -1570,6 +1580,7 @@ export function AddInventoryView({
             </>
           )}
         </button>
+        </div>
       </form>
 
       {stockAdjustVariant && (
@@ -1595,7 +1606,7 @@ export function AddInventoryView({
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md rounded-2xl bg-[#F5F5F6] p-3.5 shadow-2xl ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#0B0B0D] dark:ring-[#27272A]">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-[#F5F5F6] p-3.5 shadow-2xl ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#0B0B0D] dark:ring-[#27272A]">
             <div className="flex items-center justify-between gap-2 px-1">
               <div className="min-w-0">
                 <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">

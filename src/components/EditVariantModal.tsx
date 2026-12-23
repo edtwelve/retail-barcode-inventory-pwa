@@ -330,11 +330,11 @@ export function EditVariantModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-variant-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs md:items-center md:p-4"
     >
-      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl ring-1 ring-[#E4E4E7] sm:rounded-3xl dark:bg-[#161619] dark:ring-[#27272A]">
+      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl ring-1 ring-[#E4E4E7] md:max-h-[90vh] md:max-w-2xl md:rounded-3xl dark:bg-[#161619] dark:ring-[#27272A]">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#E4E4E7] px-4 py-3.5 dark:border-[#27272A]">
+        <div className="flex items-center justify-between gap-3 border-b border-[#E4E4E7] px-4 py-3.5 md:px-6 dark:border-[#27272A]">
           <div>
             <h2
               id="edit-variant-title"
@@ -361,7 +361,7 @@ export function EditVariantModal({
         <form
           onSubmit={(event) => void handleSubmit(event)}
           noValidate
-          className="flex-1 space-y-4 overflow-y-auto px-4 py-4"
+          className="flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-6 md:py-5"
         >
           {/* Product summary */}
           <div className="flex gap-3 rounded-2xl bg-[#F5F5F6] p-3 ring-1 ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]">

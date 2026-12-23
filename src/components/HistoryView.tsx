@@ -749,166 +749,186 @@ export function HistoryView({ profile }: HistoryViewProps) {
       className="space-y-4"
     >
       {/* Filters card */}
-      <div className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A]">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B91C1C]/10 text-[#B91C1C] dark:bg-[#DC2626]/20 dark:text-[#EF4444]">
-              {isAdmin ? (
-                <Wallet className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Receipt className="h-4 w-4" aria-hidden="true" />
-              )}
+      <div className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 md:p-4 dark:bg-[#161619] dark:ring-[#27272A]">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center justify-between gap-2 md:justify-start">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B91C1C]/10 text-[#B91C1C] dark:bg-[#DC2626]/20 dark:text-[#EF4444]">
+                {isAdmin ? (
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Receipt className="h-4 w-4" aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
+                  {isAdmin ? 'Historial y Caja' : 'Mis Ventas'}
+                </h1>
+                <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Corte en hora local · {activeRangeLabel}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
-                {isAdmin ? 'Historial y Caja' : 'Mis Ventas'}
-              </h1>
+
+            <button
+              type="button"
+              disabled={isInitialLoading || isRefreshing}
+              onClick={reloadHistory}
+              aria-label="Actualizar historial"
+              title="Actualizar historial"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 md:hidden dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Date range pills */}
+            <div
+              role="group"
+              aria-label="Filtrar por rango de fecha"
+              className="grid flex-1 grid-cols-4 gap-1.5 md:flex md:flex-initial"
+            >
+              {DATE_RANGE_OPTIONS.map((option) => {
+                const active = dateRange === option.id
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDateRange(option.id)}
+                    className={`inline-flex h-9 items-center justify-center rounded-xl px-2 text-xs font-semibold transition-colors md:px-3 ${
+                      active
+                        ? 'bg-[#B91C1C] text-white shadow-xs dark:bg-[#DC2626]'
+                        : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <button
+              type="button"
+              disabled={isInitialLoading || isRefreshing}
+              onClick={reloadHistory}
+              aria-label="Actualizar historial"
+              title="Actualizar historial"
+              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 md:inline-flex dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* Admin filters & pending balance toggle */}
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+          {isAdmin && (
+            <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-3">
+              <div
+                role="group"
+                aria-label="Filtrar por tipo de movimiento"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {ADMIN_TYPE_FILTERS.map((filter) => {
+                  const active = adminTypeFilter === filter.id
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setAdminTypeFilter(filter.id)}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#111113]'
+                          : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      {filter.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filtrar por canal de venta"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                  Canal:
+                </span>
+                {ADMIN_CHANNEL_FILTERS.map((filter) => {
+                  const active = adminChannelFilter === filter.id
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setAdminChannelFilter(filter.id)}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'bg-[#B91C1C] text-white dark:bg-[#DC2626]'
+                          : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      {filter.id === 'tienda_fisica' && (
+                        <Store className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      {filter.id === 'web' && (
+                        <Globe className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      <span>{filter.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Quick toggle: Solo saldos pendientes */}
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-[#F5F5F6] px-3 py-2 md:ml-auto md:w-auto dark:bg-[#0B0B0D]">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F5]">
+                Solo saldos pendientes
+              </p>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Corte en hora local · {activeRangeLabel}
+                {cashSummary.pendingCount === 0
+                  ? 'Sin abonos parciales ni saldos pendientes'
+                  : `${cashSummary.pendingCount} ${
+                      cashSummary.pendingCount === 1
+                        ? 'venta con saldo pendiente'
+                        : 'ventas con saldo pendiente'
+                    }`}
               </p>
             </div>
-          </div>
 
-          <button
-            type="button"
-            disabled={isInitialLoading || isRefreshing}
-            onClick={reloadHistory}
-            aria-label="Actualizar historial"
-            title="Actualizar historial"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
-        </div>
-
-        {/* Date range pills */}
-        <div
-          role="group"
-          aria-label="Filtrar por rango de fecha"
-          className="grid grid-cols-4 gap-1.5"
-        >
-          {DATE_RANGE_OPTIONS.map((option) => {
-            const active = dateRange === option.id
-            return (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setDateRange(option.id)}
-                className={`inline-flex h-9 items-center justify-center rounded-xl px-2 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-[#B91C1C] text-white shadow-xs dark:bg-[#DC2626]'
-                    : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
-                }`}
-              >
-                {option.label}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Admin movement type & channel pills */}
-        {isAdmin && (
-          <div className="space-y-2">
-            <div
-              role="group"
-              aria-label="Filtrar por tipo de movimiento"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {ADMIN_TYPE_FILTERS.map((filter) => {
-                const active = adminTypeFilter === filter.id
-                return (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setAdminTypeFilter(filter.id)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      active
-                        ? 'bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#111113]'
-                        : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    {filter.label}
-                  </button>
-                )
-              })}
-            </div>
-
-            <div
-              role="group"
-              aria-label="Filtrar por canal de venta"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                Canal:
-              </span>
-              {ADMIN_CHANNEL_FILTERS.map((filter) => {
-                const active = adminChannelFilter === filter.id
-                return (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setAdminChannelFilter(filter.id)}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                      active
-                        ? 'bg-[#B91C1C] text-white dark:bg-[#DC2626]'
-                        : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    {filter.id === 'tienda_fisica' && (
-                      <Store className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    {filter.id === 'web' && (
-                      <Globe className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    <span>{filter.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Quick toggle: Solo saldos pendientes */}
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#F5F5F6] px-3 py-2.5 dark:bg-[#0B0B0D]">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#111113] dark:text-[#F4F4F5]">
-              Solo saldos pendientes
-            </p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-              {cashSummary.pendingCount === 0
-                ? 'Sin abonos parciales ni saldos pendientes'
-                : `${cashSummary.pendingCount} ${
-                    cashSummary.pendingCount === 1
-                      ? 'venta con saldo pendiente'
-                      : 'ventas con saldo pendiente'
-                  }`}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={onlyPendingBalances}
-            aria-label="Solo saldos pendientes"
-            onClick={() => setOnlyPendingBalances((prev) => !prev)}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-              onlyPendingBalances
-                ? 'bg-amber-500 dark:bg-amber-500'
-                : 'bg-zinc-300 dark:bg-zinc-700'
-            }`}
-          >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
-                onlyPendingBalances ? 'translate-x-6' : 'translate-x-1'
+            <button
+              type="button"
+              role="switch"
+              aria-checked={onlyPendingBalances}
+              aria-label="Solo saldos pendientes"
+              onClick={() => setOnlyPendingBalances((prev) => !prev)}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                onlyPendingBalances
+                  ? 'bg-amber-500 dark:bg-amber-500'
+                  : 'bg-zinc-300 dark:bg-zinc-700'
               }`}
-            />
-          </button>
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                  onlyPendingBalances ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -935,154 +955,175 @@ export function HistoryView({ profile }: HistoryViewProps) {
         </div>
       )}
 
-      {/* Cash Register Summary Card */}
-      <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-3.5 dark:bg-[#161619] dark:ring-[#27272A]">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Calendar
-              className="h-4 w-4 text-[#B91C1C] dark:text-[#DC2626]"
-              aria-hidden="true"
-            />
-            <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
-              Resumen de Caja
-            </h2>
-          </div>
-          <span className="rounded-full bg-[#F5F5F6] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-[#0B0B0D] dark:text-zinc-300">
-            {cashSummary.salesCount}{' '}
-            {cashSummary.salesCount === 1 ? 'venta' : 'ventas'}
-          </span>
-        </div>
-
-        {/* Main metrics */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900/70">
-            <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-              Total recaudado
-            </p>
-            <p className="mt-1 truncate text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
-              {copFormatter.format(cashSummary.totalCollected)}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:ring-amber-900/70">
-            <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
-              Por cobrar / Saldo
-            </p>
-            <p className="mt-1 truncate text-lg font-extrabold text-amber-700 dark:text-amber-300">
-              {copFormatter.format(cashSummary.totalPending)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between rounded-xl bg-[#F5F5F6] px-3 py-2 text-xs dark:bg-[#0B0B0D]">
-          <span className="inline-flex items-center gap-1.5 font-medium text-zinc-600 dark:text-zinc-400">
-            <Tag className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-            Total descuentos otorgados
-          </span>
-          <span
-            className={`font-bold ${
-              cashSummary.totalDiscounts > 0
-                ? 'text-amber-700 dark:text-amber-300'
-                : 'text-zinc-500 dark:text-zinc-400'
-            }`}
-          >
-            {copFormatter.format(cashSummary.totalDiscounts)}
-          </span>
-        </div>
-
-        {/* Payment method breakdown */}
-        <div className="space-y-2 border-t border-[#E4E4E7] pt-3 dark:border-[#27272A]">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Recaudo por método de pago</span>
-          </p>
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {PAYMENT_METHODS_ORDER.map((method) => {
-              const entry = cashSummary.byMethod[method]
-              const hasValue = entry.amount > 0 || entry.count > 0
-              return (
-                <div
-                  key={method}
-                  className={`rounded-xl px-2.5 py-2 ring-1 ${
-                    hasValue
-                      ? 'bg-[#F5F5F6] ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]'
-                      : 'bg-zinc-50/70 opacity-65 ring-zinc-200/70 dark:bg-[#0B0B0D]/50 dark:ring-zinc-800/70'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1 text-[11px]">
-                    <span className="truncate font-medium text-zinc-600 dark:text-zinc-400">
-                      {PAYMENT_METHOD_LABELS[method]}
-                    </span>
-                    {entry.count > 0 && (
-                      <span className="shrink-0 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
-                        ({entry.count})
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 truncate text-xs font-bold text-[#111113] dark:text-[#F4F4F5]">
-                    {copFormatter.format(entry.amount)}
-                  </p>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Admin-only Web & 3% Commission Summary Card */}
-      {isAdmin && (
-        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Percent
-                className="h-4 w-4 text-[#B91C1C] dark:text-[#DC2626]"
-                aria-hidden="true"
-              />
-              <h2 className="text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
-                Resumen Web y Comisión (3%)
-              </h2>
-            </div>
-            <span className="rounded-full bg-[#F5F5F6] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-[#0B0B0D] dark:text-zinc-300">
-              {webSummary.paidOrdersCount}{' '}
-              {webSummary.paidOrdersCount === 1
-                ? 'pedido pagado'
-                : 'pedidos pagados'}
-            </span>
-          </div>
-
-          {webSummaryError ? (
-            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:ring-rose-900/70">
-              {webSummaryError}
-            </p>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl bg-[#F5F5F6] p-3 ring-1 ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]">
-                <p className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
-                  Ventas brutas web
-                </p>
-                <p className="mt-1 truncate text-lg font-extrabold text-[#111113] dark:text-[#F4F4F5]">
-                  {copFormatter.format(webSummary.grossSalesCop)}
-                </p>
+      {/* Metrics summary grid */}
+      <div
+        className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${
+          isAdmin ? 'xl:grid-cols-3' : ''
+        }`}
+      >
+        {/* Cash Register Summary Card */}
+        <div className="flex h-full flex-col justify-between gap-3.5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Calendar
+                  className="h-4 w-4 shrink-0 text-[#B91C1C] dark:text-[#DC2626]"
+                  aria-hidden="true"
+                />
+                <h2 className="truncate text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
+                  Resumen de Caja
+                </h2>
               </div>
+              <span className="shrink-0 rounded-full bg-[#F5F5F6] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-[#0B0B0D] dark:text-zinc-300">
+                {cashSummary.salesCount}{' '}
+                {cashSummary.salesCount === 1 ? 'venta' : 'ventas'}
+              </span>
+            </div>
 
-              <div className="rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900/70">
+            {/* Main metrics */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="min-w-0 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900/70">
                 <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-                  Comisión web (3%)
+                  Total recaudado
                 </p>
                 <p className="mt-1 truncate text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
-                  {copFormatter.format(webSummary.commissionCop)}
+                  {copFormatter.format(cashSummary.totalCollected)}
+                </p>
+              </div>
+
+              <div className="min-w-0 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:ring-amber-900/70">
+                <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                  Por cobrar / Saldo
+                </p>
+                <p className="mt-1 truncate text-lg font-extrabold text-amber-700 dark:text-amber-300">
+                  {copFormatter.format(cashSummary.totalPending)}
                 </p>
               </div>
             </div>
-          )}
+          </div>
 
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            Liquidación sobre pedidos web pagados ({activeRangeLabel}) según
-            fecha de pago local.
-          </p>
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5F5F6] px-3 py-2 text-xs dark:bg-[#0B0B0D]">
+            <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-zinc-600 dark:text-zinc-400">
+              <Tag
+                className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                aria-hidden="true"
+              />
+              <span className="truncate">Total descuentos otorgados</span>
+            </span>
+            <span
+              className={`shrink-0 font-bold ${
+                cashSummary.totalDiscounts > 0
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+            >
+              {copFormatter.format(cashSummary.totalDiscounts)}
+            </span>
+          </div>
         </div>
-      )}
+
+        {/* Payment method breakdown card */}
+        <div className="flex h-full flex-col justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]">
+          <div className="space-y-3">
+            <div className="flex items-center gap-1.5">
+              <CreditCard
+                className="h-4 w-4 shrink-0 text-[#B91C1C] dark:text-[#DC2626]"
+                aria-hidden="true"
+              />
+              <h2 className="truncate text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
+                Recaudo por método de pago
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-2 2xl:grid-cols-3">
+              {PAYMENT_METHODS_ORDER.map((method) => {
+                const entry = cashSummary.byMethod[method]
+                const hasValue = entry.amount > 0 || entry.count > 0
+                return (
+                  <div
+                    key={method}
+                    className={`min-w-0 rounded-xl px-2.5 py-2 ring-1 ${
+                      hasValue
+                        ? 'bg-[#F5F5F6] ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]'
+                        : 'bg-zinc-50/70 opacity-65 ring-zinc-200/70 dark:bg-[#0B0B0D]/50 dark:ring-zinc-800/70'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[11px]">
+                      <span className="truncate font-medium text-zinc-600 dark:text-zinc-400">
+                        {PAYMENT_METHOD_LABELS[method]}
+                      </span>
+                      {entry.count > 0 && (
+                        <span className="shrink-0 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
+                          ({entry.count})
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-xs font-bold text-[#111113] dark:text-[#F4F4F5]">
+                      {copFormatter.format(entry.amount)}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Admin-only Web & 3% Commission Summary Card */}
+        {isAdmin && (
+          <div className="flex h-full flex-col justify-between gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#E4E4E7] md:col-span-2 xl:col-span-1 dark:bg-[#161619] dark:ring-[#27272A]">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <Percent
+                    className="h-4 w-4 shrink-0 text-[#B91C1C] dark:text-[#DC2626]"
+                    aria-hidden="true"
+                  />
+                  <h2 className="truncate text-sm font-bold text-[#111113] dark:text-[#F4F4F5]">
+                    Resumen Web y Comisión (3%)
+                  </h2>
+                </div>
+                <span className="shrink-0 rounded-full bg-[#F5F5F6] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-[#0B0B0D] dark:text-zinc-300">
+                  {webSummary.paidOrdersCount}{' '}
+                  {webSummary.paidOrdersCount === 1
+                    ? 'pedido pagado'
+                    : 'pedidos pagados'}
+                </span>
+              </div>
+
+              {webSummaryError ? (
+                <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:ring-rose-900/70">
+                  {webSummaryError}
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="min-w-0 rounded-xl bg-[#F5F5F6] p-3 ring-1 ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]">
+                    <p className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                      Ventas brutas web
+                    </p>
+                    <p className="mt-1 truncate text-lg font-extrabold text-[#111113] dark:text-[#F4F4F5]">
+                      {copFormatter.format(webSummary.grossSalesCop)}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900/70">
+                    <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                      Comisión web (3%)
+                    </p>
+                    <p className="mt-1 truncate text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
+                      {copFormatter.format(webSummary.commissionCop)}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Liquidación sobre pedidos web pagados ({activeRangeLabel}) según
+              fecha de pago local.
+            </p>
+          </div>
+        )}
+      </div>
 
       {/* Chronological list */}
       {isInitialLoading ? (
@@ -1114,7 +1155,7 @@ export function HistoryView({ profile }: HistoryViewProps) {
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           <p className="px-1 text-xs text-zinc-500 dark:text-zinc-400">
             <strong className="text-[#111113] dark:text-[#F4F4F5]">
               {filteredMovements.length}
@@ -1122,6 +1163,7 @@ export function HistoryView({ profile }: HistoryViewProps) {
             {filteredMovements.length === 1 ? 'movimiento' : 'movimientos'}
           </p>
 
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {filteredMovements.map((movement) => {
             const typeMeta = MOVEMENT_TYPE_META[movement.movement_type]
             const isSale = movement.movement_type === 'venta'
@@ -1141,123 +1183,130 @@ export function HistoryView({ profile }: HistoryViewProps) {
             return (
               <article
                 key={movement.id}
-                className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] space-y-2.5 dark:bg-[#161619] dark:ring-[#27272A]"
+                className="flex h-full flex-col justify-between gap-2.5 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]"
               >
-                {/* Top row: product info + badges */}
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="min-w-0 flex-1">
-                    {movement.variant?.product.vendor && (
-                      <p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#B91C1C] dark:text-red-400">
-                        {movement.variant.product.vendor}
-                      </p>
-                    )}
-                    <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[#111113] dark:text-[#F4F4F5]">
-                      {movement.variant?.product.title ?? 'Producto sin referencia'}
-                    </h3>
-                    {specs && (
-                      <p className="truncate text-xs text-zinc-600 dark:text-zinc-400">
-                        {specs}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <div className="flex items-center gap-1.5">
-                      {isAdmin && movement.sales_channel === 'web' && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300">
-                          <Globe className="h-2.5 w-2.5" aria-hidden="true" />
-                          <span>Web</span>
-                        </span>
+                <div className="space-y-2.5">
+                  {/* Top row: product info + badges */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      {movement.variant?.product.vendor && (
+                        <p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#B91C1C] dark:text-red-400">
+                          {movement.variant.product.vendor}
+                        </p>
                       )}
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${typeMeta.badgeClassName}`}
-                      >
-                        {typeMeta.label}
-                      </span>
-                      <span
-                        className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-extrabold ${
-                          movement.quantity_delta > 0
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                        }`}
-                      >
-                        {deltaText}
-                      </span>
+                      <h3 className="line-clamp-2 break-words text-sm font-bold leading-snug text-[#111113] dark:text-[#F4F4F5]">
+                        {movement.variant?.product.title ??
+                          'Producto sin referencia'}
+                      </h3>
+                      {specs && (
+                        <p className="truncate text-xs text-zinc-600 dark:text-zinc-400">
+                          {specs}
+                        </p>
+                      )}
                     </div>
 
-                    {movement.stock_after !== null && (
-                      <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                        Stock final:{' '}
-                        <strong className="text-[#111113] dark:text-[#F4F4F5]">
-                          {movement.stock_after}
-                        </strong>
-                      </span>
-                    )}
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <div className="flex items-center gap-1.5">
+                        {isAdmin && movement.sales_channel === 'web' && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300">
+                            <Globe className="h-2.5 w-2.5" aria-hidden="true" />
+                            <span>Web</span>
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${typeMeta.badgeClassName}`}
+                        >
+                          {typeMeta.label}
+                        </span>
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-extrabold ${
+                            movement.quantity_delta > 0
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                          }`}
+                        >
+                          {deltaText}
+                        </span>
+                      </div>
+
+                      {movement.stock_after !== null && (
+                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                          Stock final:{' '}
+                          <strong className="text-[#111113] dark:text-[#F4F4F5]">
+                            {movement.stock_after}
+                          </strong>
+                        </span>
+                      )}
+                    </div>
                   </div>
+
+                  {/* Sale financial details */}
+                  {isSale && (
+                    <div className="rounded-xl bg-[#F5F5F6] p-2.5 space-y-1.5 dark:bg-[#0B0B0D]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {movement.total_cop !== null && (
+                            <span className="font-bold text-[#111113] dark:text-[#F4F4F5]">
+                              Total: {copFormatter.format(movement.total_cop)}
+                            </span>
+                          )}
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                            Cobrado: {copFormatter.format(movement.amount_paid_cop)}
+                          </span>
+                        </div>
+
+                        {movement.payment_method && (
+                          <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:text-zinc-200 dark:ring-[#27272A]">
+                            {PAYMENT_METHOD_LABELS[movement.payment_method]}
+                          </span>
+                        )}
+                      </div>
+
+                      {(hasDiscount || hasPendingBalance) && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {hasDiscount && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
+                              <Tag className="h-3 w-3" aria-hidden="true" />
+                              <span>
+                                Descuento -
+                                {copFormatter.format(movement.discount_cop)}
+                              </span>
+                            </span>
+                          )}
+
+                          {hasPendingBalance && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
+                              <AlertTriangle
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {movement.payment_status === 'parcial'
+                                  ? 'Abono parcial'
+                                  : 'Saldo pendiente'}
+                                {movement.balance_due_cop > 0
+                                  ? ` · Debe ${copFormatter.format(
+                                      movement.balance_due_cop
+                                    )}`
+                                  : ''}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Note */}
+                  {movement.note && (
+                    <p className="break-words rounded-lg border border-[#E4E4E7] bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-700 dark:border-[#27272A] dark:bg-[#0B0B0D]/60 dark:text-zinc-300">
+                      <span className="font-semibold text-zinc-500 dark:text-zinc-400">
+                        Nota:{' '}
+                      </span>
+                      {movement.note}
+                    </p>
+                  )}
                 </div>
-
-                {/* Sale financial details */}
-                {isSale && (
-                  <div className="rounded-xl bg-[#F5F5F6] p-2.5 space-y-1.5 dark:bg-[#0B0B0D]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {movement.total_cop !== null && (
-                          <span className="font-bold text-[#111113] dark:text-[#F4F4F5]">
-                            Total: {copFormatter.format(movement.total_cop)}
-                          </span>
-                        )}
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                          Cobrado: {copFormatter.format(movement.amount_paid_cop)}
-                        </span>
-                      </div>
-
-                      {movement.payment_method && (
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 ring-1 ring-[#E4E4E7] dark:bg-[#161619] dark:text-zinc-200 dark:ring-[#27272A]">
-                          {PAYMENT_METHOD_LABELS[movement.payment_method]}
-                        </span>
-                      )}
-                    </div>
-
-                    {(hasDiscount || hasPendingBalance) && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        {hasDiscount && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
-                            <Tag className="h-3 w-3" aria-hidden="true" />
-                            <span>
-                              Descuento -{copFormatter.format(movement.discount_cop)}
-                            </span>
-                          </span>
-                        )}
-
-                        {hasPendingBalance && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
-                            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                            <span>
-                              {movement.payment_status === 'parcial'
-                                ? 'Abono parcial'
-                                : 'Saldo pendiente'}
-                              {movement.balance_due_cop > 0
-                                ? ` · Debe ${copFormatter.format(
-                                    movement.balance_due_cop
-                                  )}`
-                                : ''}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Note */}
-                {movement.note && (
-                  <p className="rounded-lg border border-[#E4E4E7] bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-700 dark:border-[#27272A] dark:bg-[#0B0B0D]/60 dark:text-zinc-300">
-                    <span className="font-semibold text-zinc-500 dark:text-zinc-400">
-                      Nota:{' '}
-                    </span>
-                    {movement.note}
-                  </p>
-                )}
 
                 {/* Footer: timestamp + admin performer */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E4E7] pt-2 text-[11px] text-zinc-500 dark:border-[#27272A] dark:text-zinc-400">
@@ -1284,6 +1333,7 @@ export function HistoryView({ profile }: HistoryViewProps) {
               </article>
             )
           })}
+          </div>
         </div>
       )}
     </section>

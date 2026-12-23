@@ -647,46 +647,48 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
   return (
     <section aria-label="Catálogo de inventario" className="space-y-4">
       {/* Top action bar */}
-      <div className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 dark:bg-[#161619] dark:ring-[#27272A]">
-        <div className="flex items-center gap-2">
+      <div className="rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-[#E4E4E7] space-y-3 md:p-4 dark:bg-[#161619] dark:ring-[#27272A]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={onOpenScanner}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] dark:bg-[#DC2626] dark:hover:bg-[#EF4444]"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#B91C1C] px-4 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#991B1B] active:bg-[#7F1D1D] sm:flex-none sm:px-5 dark:bg-[#DC2626] dark:hover:bg-[#EF4444]"
           >
             <ScanBarcode className="h-4 w-4" aria-hidden="true" />
             <span>Escanear</span>
           </button>
 
-          {isAdmin && (
+          <div className="flex shrink-0 items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                disabled={exportingCsv}
+                onClick={() => void handleExportShopifyCsv()}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+              >
+                {exportingCsv ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>Exportar Shopify CSV</span>
+              </button>
+            )}
+
             <button
               type="button"
-              disabled={exportingCsv}
-              onClick={() => void handleExportShopifyCsv()}
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:hover:bg-zinc-800"
+              disabled={isInitialLoading || isRefreshing}
+              onClick={reloadCatalog}
+              aria-label="Actualizar catálogo"
+              title="Actualizar catálogo"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-              {exportingCsv ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Download className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span>Exportar Shopify CSV</span>
+              <RefreshCw
+                className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
             </button>
-          )}
-
-          <button
-            type="button"
-            disabled={isInitialLoading || isRefreshing}
-            onClick={reloadCatalog}
-            aria-label="Actualizar catálogo"
-            title="Actualizar catálogo"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E4E4E7] bg-white text-zinc-700 transition-colors hover:bg-zinc-100 disabled:opacity-50 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
+          </div>
         </div>
 
         {catalogFeedback && (
@@ -725,133 +727,136 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
           </div>
         )}
 
-        {/* Search input */}
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Buscar modelo, marca, talla, color, SKU o código..."
-            aria-label="Buscar en el catálogo"
-            className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pr-10 pl-10 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Limpiar búsqueda"
-              className="absolute top-1/2 right-2.5 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        {/* Stock filter pills */}
-        <div
-          role="group"
-          aria-label="Filtrar por disponibilidad"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {(
-            [
-              {
-                id: 'all' as const,
-                label:
-                  !viewingArchived && !isInitialLoading
-                    ? `Todos (${stockCounts.all})`
-                    : 'Todos',
-              },
-              {
-                id: 'in-stock' as const,
-                label:
-                  !viewingArchived && !isInitialLoading
-                    ? `Con stock (${stockCounts.inStock})`
-                    : 'Con stock',
-              },
-              {
-                id: 'out-of-stock' as const,
-                label:
-                  !viewingArchived && !isInitialLoading
-                    ? `Agotados (${stockCounts.outOfStock})`
-                    : 'Agotados',
-              },
-              ...(isAdmin
-                ? [
-                    {
-                      id: 'archived' as const,
-                      label:
-                        viewingArchived && !isInitialLoading
-                          ? `Archivados (${items.length})`
-                          : 'Archivados',
-                    },
-                  ]
-                : []),
-            ] as const
-          ).map((pill) => {
-            const active = stockFilter === pill.id
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setStockFilter(pill.id)
-                  setSelectedVendor('')
-                }}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-[#B91C1C] text-white dark:bg-[#DC2626]'
-                    : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
-                }`}
-              >
-                {pill.id === 'archived' && (
-                  <Archive className="h-3 w-3" aria-hidden="true" />
-                )}
-                <span>{pill.label}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Vendor dropdown filter */}
-        {vendors.length > 0 && (
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="catalog-vendor-filter"
-              className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400"
-            >
-              <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Marca</span>
-            </label>
-            <select
-              id="catalog-vendor-filter"
-              value={selectedVendor}
-              onChange={(event) => setSelectedVendor(event.target.value)}
-              className="h-10 flex-1 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:focus:border-[#DC2626]"
-            >
-              <option value="">Todas las marcas ({vendors.length})</option>
-              {vendors.map((vendor) => (
-                <option key={vendor} value={vendor}>
-                  {vendor}
-                </option>
-              ))}
-            </select>
-            {selectedVendor && (
+        {/* Search, filter pills & vendor selector */}
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+          {/* Search input */}
+          <div className="relative w-full md:min-w-[240px] md:max-w-md md:flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400 dark:text-zinc-500"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Buscar modelo, marca, talla, color, SKU o código..."
+              aria-label="Buscar en el catálogo"
+              className="h-11 w-full rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] pr-10 pl-10 text-sm text-[#111113] placeholder:text-zinc-400 focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:placeholder:text-zinc-500 dark:focus:border-[#DC2626]"
+            />
+            {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSelectedVendor('')}
-                className="inline-flex h-10 shrink-0 items-center rounded-xl border border-[#E4E4E7] bg-white px-2.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
+                onClick={() => setSearchQuery('')}
+                aria-label="Limpiar búsqueda"
+                className="absolute top-1/2 right-2.5 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               >
-                Limpiar
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>
-        )}
+
+          {/* Stock filter pills */}
+          <div
+            role="group"
+            aria-label="Filtrar por disponibilidad"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {(
+              [
+                {
+                  id: 'all' as const,
+                  label:
+                    !viewingArchived && !isInitialLoading
+                      ? `Todos (${stockCounts.all})`
+                      : 'Todos',
+                },
+                {
+                  id: 'in-stock' as const,
+                  label:
+                    !viewingArchived && !isInitialLoading
+                      ? `Con stock (${stockCounts.inStock})`
+                      : 'Con stock',
+                },
+                {
+                  id: 'out-of-stock' as const,
+                  label:
+                    !viewingArchived && !isInitialLoading
+                      ? `Agotados (${stockCounts.outOfStock})`
+                      : 'Agotados',
+                },
+                ...(isAdmin
+                  ? [
+                      {
+                        id: 'archived' as const,
+                        label:
+                          viewingArchived && !isInitialLoading
+                            ? `Archivados (${items.length})`
+                            : 'Archivados',
+                      },
+                    ]
+                  : []),
+              ] as const
+            ).map((pill) => {
+              const active = stockFilter === pill.id
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setStockFilter(pill.id)
+                    setSelectedVendor('')
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-[#B91C1C] text-white dark:bg-[#DC2626]'
+                      : 'bg-[#F5F5F6] text-zinc-700 hover:bg-zinc-200 dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  {pill.id === 'archived' && (
+                    <Archive className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>{pill.label}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Vendor dropdown filter */}
+          {vendors.length > 0 && (
+            <div className="flex w-full items-center gap-2 md:w-auto">
+              <label
+                htmlFor="catalog-vendor-filter"
+                className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400"
+              >
+                <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Marca</span>
+              </label>
+              <select
+                id="catalog-vendor-filter"
+                value={selectedVendor}
+                onChange={(event) => setSelectedVendor(event.target.value)}
+                className="h-10 min-w-0 flex-1 rounded-xl border border-[#E4E4E7] bg-[#F5F5F6] px-3 text-xs font-semibold text-[#111113] focus:border-[#B91C1C] focus:bg-white dark:focus:bg-[#1E1E24] focus:outline-none md:w-48 md:flex-none dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-[#F4F4F5] dark:focus:border-[#DC2626]"
+              >
+                <option value="">Todas las marcas ({vendors.length})</option>
+                {vendors.map((vendor) => (
+                  <option key={vendor} value={vendor}>
+                    {vendor}
+                  </option>
+                ))}
+              </select>
+              {selectedVendor && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedVendor('')}
+                  className="inline-flex h-10 shrink-0 items-center rounded-xl border border-[#E4E4E7] bg-white px-2.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 dark:border-[#27272A] dark:bg-[#0B0B0D] dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  Limpiar
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Error banner */}
@@ -942,7 +947,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredItems.map((variant) => {
             const specs = formatVariantSpecs(variant)
             const stockBadge = getStockBadge(variant.stock_qty)
@@ -968,13 +973,13 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
             return (
               <article
                 key={variant.id}
-                className={`rounded-2xl p-3.5 shadow-sm ring-1 space-y-3 ${
+                className={`flex h-full flex-col justify-between gap-3 rounded-2xl p-3.5 shadow-sm ring-1 ${
                   isArchivedItem
                     ? 'bg-zinc-50/90 opacity-85 ring-zinc-300/80 dark:bg-[#161619]/75 dark:ring-[#27272A]'
                     : 'bg-white ring-[#E4E4E7] dark:bg-[#161619] dark:ring-[#27272A]'
                 }`}
               >
-                <div className="flex gap-3">
+                <div className="flex min-w-0 gap-3">
                   {/* Thumbnail */}
                   <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#F5F5F6] ring-1 ring-[#E4E4E7] dark:bg-[#0B0B0D] dark:ring-[#27272A]">
                     {variant.image_url ? (
@@ -996,7 +1001,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                   {/* Info */}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         {variant.product.vendor && (
                           <p
                             className={`truncate text-[10px] font-bold uppercase tracking-wider ${
@@ -1008,7 +1013,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                             {variant.product.vendor}
                           </p>
                         )}
-                        <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[#111113] dark:text-[#F4F4F5]">
+                        <h3 className="line-clamp-2 break-words text-sm font-bold leading-snug text-[#111113] dark:text-[#F4F4F5]">
                           {variant.product.title}
                         </h3>
                       </div>
@@ -1059,11 +1064,11 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-0.5">
-                      <p className="text-base font-extrabold text-[#111113] dark:text-[#F4F4F5]">
+                    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-0.5">
+                      <p className="shrink-0 text-base font-extrabold text-[#111113] dark:text-[#F4F4F5]">
                         {copFormatter.format(variant.price_cop)}
                       </p>
-                      <p className="truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <p className="min-w-0 max-w-full truncate font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                         {variant.barcode}
                         {variant.sku ? ` · ${variant.sku}` : ''}
                       </p>
@@ -1174,7 +1179,7 @@ export function CatalogView({ profile, onOpenScanner }: CatalogViewProps) {
                         type="button"
                         disabled={outOfStock}
                         onClick={() => setSaleVariant(variant)}
-                        className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 active:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
+                        className="inline-flex h-10 min-w-[96px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 active:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500"
                       >
                         <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{outOfStock ? 'Sin stock' : 'Vender'}</span>
